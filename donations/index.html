@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Donations &amp; Store | Grizzly Company NJROTC</title>
+    <link rel="icon" href="../Untitled design (18).png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/styles.css">
+    <script src="../assets/js/site.js" defer></script>
+</head>
+<body>
+    <div class="mobile-top-bar">
+        <div class="mobile-brand">
+            <img src="../bear (1).png" alt="Mesa Ridge Grizzly Logo" onerror="handleImgError(this, 'bear (1).png')">
+            <img src="../Untitled design (18).png" alt="Navy JROTC Emblem" onerror="handleImgError(this, 'Untitled design (18).png')">
+            <div class="mobile-brand-text"><h1>GRIZZLY COMPANY</h1><p>Mesa Ridge NJROTC</p></div>
+        </div>
+        <button class="drawer-close-btn" onclick="openDrawer()" aria-label="Open Navigation Menu" style="color:#ffffff;font-size:1.25rem;"><i class="fa-solid fa-bars"></i></button>
+    </div>
+    <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+    <div class="mobile-drawer" id="mobileDrawer">
+        <div class="drawer-header"><h3>UNIT NAVIGATION</h3><button class="drawer-close-btn" onclick="closeDrawer()" aria-label="Close Navigation Menu">&times;</button></div>
+        <div class="drawer-menu">
+            <a class="drawer-item" href="../home/"><i class="fa-solid fa-house"></i> Overview</a>
+            <a class="drawer-item" href="../events/"><i class="fa-solid fa-calendar-days"></i> Upcoming Events</a>
+            <a class="drawer-item active" href="../donations/"><i class="fa-solid fa-hand-holding-dollar"></i> Donations &amp; Payments</a>
+            <a class="drawer-item" href="../academics/"><i class="fa-solid fa-book"></i> Academics &amp; Curriculum</a>
+            <a class="drawer-item" href="../coc/"><i class="fa-solid fa-sitemap"></i> Chain of Command</a>
+            <a class="drawer-item" href="../lowerstaff/"><i class="fa-solid fa-users-gear"></i> Lower Staff</a>
+            <a class="drawer-item" href="../teams/"><i class="fa-solid fa-users"></i> Teams</a>
+            <a class="drawer-item" href="../uniforms/"><i class="fa-solid fa-shirt"></i> Uniforms &amp; Guides</a>
+            <a class="drawer-item" href="../njrotc-rates-ranks/"><i class="fa-solid fa-award"></i> NJROTC Rates / Ranks</a>
+            <a class="drawer-item" href="../knowledge/"><i class="fa-solid fa-list-check"></i> Knowledge (General Orders)</a>
+            <a class="drawer-item" href="../cadet-ranks/"><i class="fa-solid fa-medal"></i> Cadet Rank Chart</a>
+            <a class="drawer-item" href="../usn-usmc-ranks/"><i class="fa-solid fa-anchor"></i> Navy &amp; Marines Ranks</a>
+            <a class="drawer-item" href="../gallery/"><i class="fa-solid fa-images"></i> Gallery</a>
+            <a class="drawer-item" href="../contact/"><i class="fa-solid fa-location-dot"></i> Contact &amp; Location</a>
+        </div>
+    </div>
+    <header class="split-header">
+        <div class="nav-group">
+            <div class="split-nav-item">
+                <a class="split-nav-btn nav-tab" href="../home/">ABOUT <span class="plus-sign">+</span></a>
+                <div class="split-dropdown">
+                    <a href="../home/"><i class="fa-solid fa-house"></i> Overview &amp; POW</a>
+                    <div class="split-sub-item">
+                        <a href="../coc/"><span><i class="fa-solid fa-sitemap"></i> Chain of Command</span><i class="fa-solid fa-chevron-right" style="color:var(--accent-gold);font-size:0.75rem;"></i></a>
+                        <div class="split-sub-dropdown"><a href="../lowerstaff/"><i class="fa-solid fa-users-gear"></i> Lower Staff</a></div>
+                    </div>
+                </div>
+            </div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../events/">EVENTS</a></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../gallery/">GALLERY</a></div>
+        </div>
+        <a class="header-center-logos" href="../home/" title="Grizzly Company Home">
+            <img src="../bear (1).png" alt="Mesa Ridge Grizzly Logo" onerror="handleImgError(this, 'bear (1).png')">
+            <img src="../Untitled design (18).png" alt="Navy JROTC Emblem" onerror="handleImgError(this, 'Untitled design (18).png')">
+        </a>
+        <div class="nav-group">
+            <div class="split-nav-item">
+                <a class="split-nav-btn nav-tab" href="../academics/">CADET INFO <span class="plus-sign">+</span></a>
+                <div class="split-dropdown">
+                    <a href="../academics/"><i class="fa-solid fa-book"></i> Academics &amp; Curriculum</a>
+                    <a href="../teams/"><i class="fa-solid fa-users"></i> Teams</a>
+                    <div class="split-sub-item">
+                        <a href="../uniforms/"><span><i class="fa-solid fa-shirt"></i> Uniforms</span><i class="fa-solid fa-chevron-right" style="color:var(--accent-gold);font-size:0.75rem;"></i></a>
+                        <div class="split-sub-dropdown"><a href="../uniforms/"><i class="fa-solid fa-shirt"></i> Uniform Regs &amp; Guides</a><a href="../njrotc-rates-ranks/"><i class="fa-solid fa-medal"></i> NJROTC Rates / Ranks</a></div>
+                    </div>
+                    <div class="split-sub-item">
+                        <a href="../knowledge/"><span><i class="fa-solid fa-list-check"></i> Knowledge</span><i class="fa-solid fa-chevron-right" style="color:var(--accent-gold);font-size:0.75rem;"></i></a>
+                        <div class="split-sub-dropdown"><a href="../knowledge/"><i class="fa-solid fa-list-check"></i> 11 General Orders</a><a href="../cadet-ranks/"><i class="fa-solid fa-medal"></i> Cadet Rank Chart</a><a href="../usn-usmc-ranks/"><i class="fa-solid fa-anchor"></i> USN &amp; USMC Ranks</a></div>
+                    </div>
+                </div>
+            </div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab active" href="../donations/">DONATIONS &amp; STORE</a></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../contact/">CONTACT</a></div>
+        </div>
+    </header>
+    <main>
+        <div id="donations" class="tab-content active">
+            <div class="card">
+                <h2><i class="fa-solid fa-hand-holding-dollar"></i> Support Grizzly Company Cadets</h2>
+                <p style="margin-bottom:20px;">Your contributions directly empower our cadet corps by helping fund vital unit activities, competition travel, specialized gear, social traditions, and leadership opportunities that make NJROTC an unforgettable experience.</p>
+                <div class="grid-2" style="margin-bottom:28px;">
+                    <div style="background:#ffffff;padding:20px;border:1px solid var(--border-color);border-left:3px solid var(--navy-main);"><h3 style="color:var(--navy-main);margin-bottom:8px;font-weight:700;text-transform:uppercase;"><i class="fa-solid fa-champagne-glasses" style="color:var(--accent-blue);"></i> Military Ball &amp; Social Events</h3><p style="font-size:0.9rem;color:var(--text-muted);">Helps offset ticket costs for our annual formal Military Ball, dining-ins, picnics, and cadet recognition ceremonies so every cadet can attend.</p></div>
+                    <div style="background:#ffffff;padding:20px;border:1px solid var(--border-color);border-left:3px solid var(--navy-main);"><h3 style="color:var(--navy-main);margin-bottom:8px;font-weight:700;text-transform:uppercase;"><i class="fa-solid fa-trophy" style="color:var(--accent-blue);"></i> Team Competitions &amp; Travel</h3><p style="font-size:0.9rem;color:var(--text-muted);">Funds transportation, lodging, and registration fees for our Drill, Raiders, Color Guard, Academic, and Marksmanship competition teams.</p></div>
+                    <div style="background:#ffffff;padding:20px;border:1px solid var(--border-color);border-left:3px solid var(--navy-main);"><h3 style="color:var(--navy-main);margin-bottom:8px;font-weight:700;text-transform:uppercase;"><i class="fa-solid fa-shirt" style="color:var(--accent-blue);"></i> Uniforms &amp; Equipment Maintenance</h3><p style="font-size:0.9rem;color:var(--text-muted);">Assists in purchasing replacement uniform parts, drill rifles, color guard gear, marksmanship supplies, and unit PT gear.</p></div>
+                    <div style="background:#ffffff;padding:20px;border:1px solid var(--border-color);border-left:3px solid var(--navy-main);"><h3 style="color:var(--navy-main);margin-bottom:8px;font-weight:700;text-transform:uppercase;"><i class="fa-solid fa-graduation-cap" style="color:var(--accent-blue);"></i> Leadership &amp; Orientation Camps</h3><p style="font-size:0.9rem;color:var(--text-muted);">Provides scholarships for cadets attending summer Leadership Academy (LA), Basic Leadership Training (BLT), and STEM camps.</p></div>
+                </div>
+                <div style="background-color:var(--navy-dark);border:1px solid var(--navy-main);border-top:4px solid var(--accent-gold);padding:24px;color:#ffffff;">
+                    <h3 style="color:var(--accent-gold);font-size:1.35rem;margin-bottom:12px;font-weight:700;text-transform:uppercase;"><i class="fa-solid fa-circle-info"></i> How to Pay Fees or Make a Donation</h3>
+                    <p style="font-size:0.9rem;color:#e2e8f0;margin-bottom:20px;">Please follow the guide below when using the Widefield School District RevTrak payment portal:</p>
+                    <div style="width:100%;border:1px solid var(--border-color);overflow:hidden;background:#ffffff;margin-bottom:20px;">
+                        <img src="../Donation Tutorial (1).png" alt="RevTrak Donation Tutorial Guide" style="width:100%;height:auto;display:block;" onerror="handleImgError(this, 'Donation Tutorial (1).png')">
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:10px;font-size:0.9rem;color:#e2e8f0;">
+                        <p><strong>1. Select Item:</strong> Ensure <em>MRHS ROTC FEES</em> is selected on the left panel.</p>
+                        <p><strong>2. Enter Amount:</strong> Input your desired fee or donation dollar amount in the Amount box.</p>
+                        <p><strong>3. Provide Cadet Details:</strong> Enter your cadet's First &amp; Last Name, Grade, and reason (e.g., <em>Military Ball, Donation, Equipment Fee</em>).</p>
+                        <p><strong>4. Add to Cart:</strong> Click <em>ADD TO CART</em> and proceed to checkout.</p>
+                    </div>
+                    <div style="margin-top:24px;text-align:center;">
+                        <a href="https://widefield.revtrak.net/high-school-payments/Mesa-Ridge-High-School-Fees/MRHS-ROTC/#/v/MRHS-ROTC-Fees" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;gap:10px;background-color:var(--accent-gold);color:var(--navy-dark);padding:14px 28px;font-weight:800;text-transform:uppercase;text-decoration:none;font-size:0.95rem;"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open RevTrak Payment Portal</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <div class="mobile-bottom-bar">
+        <a class="bottom-action-item" href="../home/"><i class="fa-solid fa-house"></i><span>Home</span></a>
+        <a class="bottom-action-item" href="../events/"><i class="fa-solid fa-calendar-days"></i><span>Events</span></a>
+        <a class="bottom-action-item" href="../gallery/"><i class="fa-solid fa-images"></i><span>Gallery</span></a>
+        <a class="bottom-action-item" href="../contact/"><i class="fa-solid fa-location-dot"></i><span>Contact</span></a>
+    </div>
+    <footer>
+        <p style="color:#ffffff;font-weight:700;margin-bottom:6px;">Mesa Ridge High School NJROTC &mdash; Grizzly Company</p>
+        <p style="margin-bottom:12px;">6070 Mesa Ridge Pkwy, Colorado Springs, CO 80911 &bull; Rooms 112 &amp; 114</p>
+        <button onclick="unlockOpsDrop()" style="background:none;border:1px solid var(--accent-gold);color:var(--accent-gold);padding:7px 15px;font-size:0.8rem;font-weight:700;text-transform:uppercase;cursor:pointer;"><i class="fa-solid fa-key"></i> Ops File Drop</button>
+    </footer>
+</body>
+</html>

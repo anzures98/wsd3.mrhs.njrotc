@@ -10,118 +10,100 @@
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/styles.css">
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, onSnapshot, doc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    <script src="../assets/js/site.js" defer></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async function () {
+            const container = document.getElementById('galleryAlbumsContainer');
 
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'grizzly-company-web-app';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
-
-        let app, auth, db;
-        if (firebaseConfig) {
             try {
-                app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-            } catch (initErr) {
-                console.warn("Firebase initialization notice:", initErr);
-            }
-        }
+                const res = await fetch('./albums.json', { cache: 'no-store' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const manifest = await res.json();
 
-        let currentUser = null;
-
-        async function initCloudSync() {
-            if (!db || !auth) return;
-            try {
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    const userCred = await signInWithCustomToken(auth, __initial_auth_token);
-                    currentUser = userCred.user;
-                } else {
-                    const userCred = await signInAnonymously(auth);
-                    currentUser = userCred.user;
+                if (!Array.isArray(manifest)) {
+                    throw new Error('albums.json must contain an array');
                 }
-                if (!currentUser) return;
 
-                const galleryCol = collection(db, 'artifacts', appId, 'public', 'data', 'gallery_albums');
-                const photosCol = collection(db, 'artifacts', appId, 'public', 'data', 'gallery_photos');
-                let cloudAlbumsMap = {};
+                window.galleryAlbums = manifest.map((album) => {
+                    const photos = Array.isArray(album.photos) ? album.photos : [];
+                    return {
+                        id: album.id || '',
+                        name: album.name || 'Untitled Album',
+                        cover: album.cover ? './' + String(album.cover).replace(/^\.?\//, '') : '',
+                        photoCount: photos.length,
+                        images: photos.map((p) => './' + String(p).replace(/^\.?\//, ''))
+                    };
+                });
 
-                onSnapshot(galleryCol, (snapshot) => {
-                    snapshot.forEach((docSnap) => {
-                        const data = docSnap.data();
-                        if (data && data.name) {
-                            if (!cloudAlbumsMap[docSnap.id]) {
-                                cloudAlbumsMap[docSnap.id] = { id: docSnap.id, name: data.name, createdAt: data.createdAt || Date.now(), photoCount: data.photoCount || 0, images: [] };
-                            } else {
-                                cloudAlbumsMap[docSnap.id].name = data.name;
-                                cloudAlbumsMap[docSnap.id].createdAt = data.createdAt || Date.now();
-                                cloudAlbumsMap[docSnap.id].photoCount = data.photoCount || 0;
-                            }
-                        }
-                    });
-                    const activeDocIds = new Set(snapshot.docs.map(d => d.id));
-                    Object.keys(cloudAlbumsMap).forEach(id => { if (!activeDocIds.has(id)) delete cloudAlbumsMap[id]; });
-                    syncAndRender();
-                }, (error) => console.warn("Gallery network notice:", error));
-
-                onSnapshot(photosCol, (snapshot) => {
-                    Object.keys(cloudAlbumsMap).forEach(id => { cloudAlbumsMap[id].images = []; });
-                    const groupedPhotos = {};
-                    snapshot.forEach((docSnap) => {
-                        const photoData = docSnap.data();
-                        if (photoData && photoData.albumId && photoData.data) {
-                            if (!groupedPhotos[photoData.albumId]) groupedPhotos[photoData.albumId] = [];
-                            groupedPhotos[photoData.albumId].push({ index: photoData.index || 0, data: photoData.data });
-                        }
-                    });
-                    Object.keys(groupedPhotos).forEach(albumId => {
-                        if (cloudAlbumsMap[albumId]) {
-                            groupedPhotos[albumId].sort((a, b) => a.index - b.index);
-                            cloudAlbumsMap[albumId].images = groupedPhotos[albumId].map(p => p.data);
-                        }
-                    });
-                    syncAndRender();
-                }, (error) => console.warn("Photos network notice:", error));
-
-                function syncAndRender() {
-                    const cloudAlbums = Object.values(cloudAlbumsMap);
-                    cloudAlbums.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-                    window.galleryAlbums = cloudAlbums;
-                    if (typeof window.renderGallery === 'function') window.renderGallery();
+                if (typeof window.renderGallery === 'function') {
+                    window.renderGallery();
+                } else if (container) {
+                    renderRepoAlbumsFallback(container, window.galleryAlbums);
                 }
             } catch (err) {
-                console.warn("Network Sync Note:", err);
+                console.warn('Gallery manifest load failed:', err);
+                window.galleryAlbums = [];
+                if (typeof window.renderGallery === 'function') {
+                    window.renderGallery();
+                } else if (container) {
+                    container.innerHTML = '<p style="color:var(--text-muted);">No albums published yet. Add folders under <code>gallery/</code> and list them in <code>gallery/albums.json</code>.</p>';
+                }
             }
+        });
+
+        function renderRepoAlbumsFallback(container, albums) {
+            if (!albums.length) {
+                container.innerHTML = '<p style="color:var(--text-muted);">No albums published yet. Add folders under <code>gallery/</code> and list them in <code>gallery/albums.json</code>.</p>';
+                return;
+            }
+
+            container.innerHTML = '<div class="grid-3">' + albums.map((album, idx) => {
+                const thumb = album.cover || album.images[0] || '../Untitled design (18).png';
+                return `
+                    <div class="coc-item-wrapper" style="cursor:pointer;" onclick="openRepoAlbumModal(${idx})">
+                        <div class="coc-img-container">
+                            <img src="${thumb}" alt="${album.name}" onerror="handleImgError(this, 'Untitled design (18).png')">
+                        </div>
+                        <div class="coc-info-box">
+                            <h3>${album.name}</h3>
+                            <p class="rank-title">${album.photoCount} ${album.photoCount === 1 ? 'Photo' : 'Photos'}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('') + '</div>';
         }
 
-        window.saveAlbumToCloud = async function(albumDoc, compressedImages) {
-            if (!db || !auth) return;
-            try {
-                if (!auth.currentUser) await signInAnonymously(auth);
-                const albumRef = doc(db, 'artifacts', appId, 'public', 'data', 'gallery_albums', albumDoc.id);
-                await setDoc(albumRef, { id: albumDoc.id, name: albumDoc.name, createdAt: albumDoc.createdAt, photoCount: compressedImages.length });
-                for (let i = 0; i < compressedImages.length; i++) {
-                    const photoId = albumDoc.id + '_photo_' + i;
-                    const photoRef = doc(db, 'artifacts', appId, 'public', 'data', 'gallery_photos', photoId);
-                    await setDoc(photoRef, { albumId: albumDoc.id, index: i, data: compressedImages[i] });
-                }
-            } catch (e) { console.warn("Save warning:", e); }
-        };
+        function openRepoAlbumModal(index) {
+            const album = (window.galleryAlbums || [])[index];
+            if (!album) return;
 
-        window.deleteAlbumFromCloud = async function(albumId) {
-            if (!db || !auth) return;
-            try {
-                if (!auth.currentUser) await signInAnonymously(auth);
-                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'gallery_albums', albumId);
-                await deleteDoc(docRef);
-            } catch (e) { console.warn("Delete warning:", e); }
-        };
+            const modal = document.getElementById('albumViewModal');
+            const titleEl = document.getElementById('modalAlbumTitle');
+            const countEl = document.getElementById('modalAlbumPhotoCount');
+            const gridEl = document.getElementById('modalAlbumPhotosGrid');
 
-        initCloudSync();
+            if (titleEl) titleEl.textContent = album.name;
+            if (countEl) countEl.textContent = `(${album.images.length} ${album.images.length === 1 ? 'photo' : 'photos'})`;
+            if (gridEl) {
+                gridEl.innerHTML = album.images.map((src) => `
+                    <div style="border:1px solid var(--border-color);background:#ffffff;overflow:hidden;">
+                        <img src="${src}" alt="${album.name}" style="width:100%;height:auto;display:block;" onerror="handleImgError(this, 'Untitled design (18).png')">
+                    </div>
+                `).join('');
+            }
+            if (modal) modal.classList.add('active');
+        }
+
+        function openOpsPublishGuide() {
+            const modal = document.getElementById('opsPublishModal');
+            if (modal) modal.classList.add('active');
+        }
+
+        function closeOpsPublishGuide() {
+            const modal = document.getElementById('opsPublishModal');
+            if (modal) modal.classList.remove('active');
+        }
     </script>
-    <link rel="stylesheet" href="../assets/css/styles.css">
-    <script src="../assets/js/site.js" defer></script>
 </head>
 <body>
     <div class="mobile-top-bar">
@@ -165,10 +147,10 @@
         <div id="gallery" class="tab-content active">
             <div class="card">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-bottom:2px solid var(--border-color);padding-bottom:12px;margin-bottom:18px;">
-                    <h2 style="border-bottom:none;padding-bottom:0;margin-bottom:0;"><i class="fa-solid fa-images"></i> Dynamic Unit Gallery</h2>
-                    <button onclick="unlockOpsDrop()" style="background-color:var(--navy-main);color:var(--accent-gold);border:1px solid var(--navy-main);padding:10px 18px;font-weight:700;text-transform:uppercase;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:0.85rem;"><i class="fa-solid fa-key"></i> Ops File Drop</button>
+                    <h2 style="border-bottom:none;padding-bottom:0;margin-bottom:0;"><i class="fa-solid fa-images"></i> Unit Photo Gallery</h2>
+                    <button type="button" onclick="openOpsPublishGuide()" style="background-color:var(--navy-main);color:var(--accent-gold);border:1px solid var(--navy-main);padding:10px 18px;font-weight:700;text-transform:uppercase;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:0.85rem;"><i class="fa-solid fa-folder-plus"></i> Ops Upload Guide</button>
                 </div>
-                <p style="margin-bottom:20px;color:var(--text-muted);">Click on any folder to open its full photo album. Operations Officers can click <strong>Ops File Drop</strong> to upload new event folders across all devices.</p>
+                <p style="margin-bottom:20px;color:var(--text-muted);">Click on any event folder to open its full photo album. Albums are published from repository folders via <code>gallery/albums.json</code> so they stay live for every visitor.</p>
                 <div id="galleryAlbumsContainer"></div>
             </div>
         </div>
@@ -177,37 +159,21 @@
                 <button class="modal-close" onclick="closeAlbumModal()" aria-label="Close Album Modal">&times;</button>
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-bottom:2px solid var(--border-color);padding-bottom:12px;margin-bottom:20px;">
                     <h3 style="color:var(--navy-main);font-size:1.35rem;font-weight:700;text-transform:uppercase;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-folder-open" style="color:var(--accent-gold);"></i> <span id="modalAlbumTitle">Folder</span><span id="modalAlbumPhotoCount" style="font-size:0.9rem;font-weight:600;color:var(--text-muted);">(0 photos)</span></h3>
-                    <button onclick="deleteCurrentOpenAlbum()" style="background:none;border:1px solid var(--tba-red);color:var(--tba-red);padding:6px 12px;cursor:pointer;font-size:0.82rem;font-weight:700;text-transform:uppercase;display:inline-flex;align-items:center;gap:6px;margin-right:28px;"><i class="fa-solid fa-lock"></i> Delete Folder (Ops Only)</button>
                 </div>
                 <div class="gallery-grid" id="modalAlbumPhotosGrid"></div>
             </div>
         </div>
-        <div id="opsKeycodeModal" class="modal-backdrop">
+        <div id="opsPublishModal" class="modal-backdrop">
             <div class="modal-panel narrow">
-                <button class="modal-close" onclick="closeKeycodeModal()" aria-label="Close Keycode Modal">&times;</button>
-                <h3 id="opsKeycodeTitle" style="color:var(--navy-main);font-size:1.35rem;font-weight:700;text-transform:uppercase;margin-bottom:8px;">Operations Department Authorization</h3>
-                <p id="opsKeycodeDesc" style="font-size:0.88rem;color:var(--text-muted);margin-bottom:16px;">Enter the Operations Key Code to unlock the media folder upload dropzone.</p>
-                <form onsubmit="submitKeycodeModal(event)" style="display:flex;flex-direction:column;gap:12px;">
-                    <input id="opsKeycodeInput" type="password" autocomplete="off" placeholder="Enter Key Code" style="width:100%;padding:12px 14px;border:2px solid var(--navy-main);font-size:0.95rem;color:var(--navy-main);background:#ffffff;">
-                    <div id="opsKeycodeError" style="display:none;color:var(--tba-red);font-size:0.84rem;font-weight:700;"></div>
-                    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:4px;">
-                        <button type="button" onclick="closeKeycodeModal()" style="padding:10px 16px;border:1px solid var(--border-color);background:#f1f5f9;color:var(--navy-main);font-weight:700;text-transform:uppercase;cursor:pointer;">Cancel</button>
-                        <button type="submit" style="padding:10px 20px;border:1px solid var(--navy-main);background:var(--navy-main);color:var(--accent-gold);font-weight:700;text-transform:uppercase;cursor:pointer;">Authorize</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-        <div id="opsDropModal" class="modal-backdrop">
-            <div class="modal-panel narrow">
-                <button class="modal-close" onclick="closeOpsModal()" aria-label="Close Ops File Drop Modal">&times;</button>
-                <h3 style="color:var(--navy-main);font-size:1.35rem;font-weight:700;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-cloud-arrow-up" style="color:var(--accent-blue);"></i> Operations Media Folder Drop</h3>
-                <p style="font-size:0.88rem;color:var(--text-muted);margin-bottom:20px;">Select a folder of photos from your computer to publish an album across all devices.</p>
-                <label for="folderInput" style="display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px dashed var(--navy-main);background:var(--light-blue-hover);padding:36px 20px;text-align:center;cursor:pointer;">
-                    <i class="fa-solid fa-folder-plus" style="font-size:2.5rem;color:var(--navy-main);margin-bottom:12px;"></i>
-                    <span style="font-weight:700;color:var(--navy-main);font-size:1rem;">Click to Select a Photo Folder</span>
-                    <span style="font-size:0.82rem;color:var(--text-muted);margin-top:4px;">Automatically names the album after your folder</span>
-                    <input type="file" id="folderInput" webkitdirectory directory multiple accept="image/*" style="display:none;" onchange="handleFolderUpload(this.files)">
-                </label>
+                <button class="modal-close" onclick="closeOpsPublishGuide()" aria-label="Close Ops Upload Guide">&times;</button>
+                <h3 style="color:var(--navy-main);font-size:1.35rem;font-weight:700;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-code-branch" style="color:var(--accent-blue);"></i> Publishing New Event Folders</h3>
+                <p style="font-size:0.9rem;color:var(--text-muted);margin-bottom:14px;">Browser folder drops cannot permanently write to GitHub Pages. To publish an album for everyone:</p>
+                <ol style="padding-left:18px;font-size:0.9rem;color:var(--navy-main);display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
+                    <li>Compress event photos and upload them to <code>gallery/&lt;event-slug&gt;/</code> on <code>main</code>.</li>
+                    <li>Add the folder entry to <code>gallery/albums.json</code>.</li>
+                    <li>Wait for GitHub Pages to finish building.</li>
+                </ol>
+                <button type="button" onclick="closeOpsPublishGuide()" style="padding:10px 18px;border:1px solid var(--navy-main);background:var(--navy-main);color:var(--accent-gold);font-weight:700;text-transform:uppercase;cursor:pointer;">Close</button>
             </div>
         </div>
     </main>
@@ -220,7 +186,7 @@
     <footer>
         <p style="color:#ffffff;font-weight:700;margin-bottom:6px;">Mesa Ridge High School NJROTC &mdash; Grizzly Company</p>
         <p style="margin-bottom:12px;">6070 Mesa Ridge Pkwy, Colorado Springs, CO 80911 &bull; Rooms 112 &amp; 114</p>
-        <button onclick="unlockOpsDrop()" style="background:none;border:1px solid var(--accent-gold);color:var(--accent-gold);padding:7px 15px;font-size:0.8rem;font-weight:700;text-transform:uppercase;cursor:pointer;"><i class="fa-solid fa-key"></i> Ops File Drop</button>
+        <button type="button" onclick="openOpsPublishGuide()" style="background:none;border:1px solid var(--accent-gold);color:var(--accent-gold);padding:7px 15px;font-size:0.8rem;font-weight:700;text-transform:uppercase;cursor:pointer;"><i class="fa-solid fa-folder-plus"></i> Ops Upload Guide</button>
     </footer>
 </body>
 </html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contact | Grizzly Company NJROTC</title>
+    <link rel="icon" href="../Untitled design (18).png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/styles.css">
+    <script src="../assets/js/site.js" defer></script>
+</head>
+<body>
+    <div class="mobile-top-bar">
+        <div class="mobile-brand"><img src="../bear (1).png" alt="Mesa Ridge Grizzly Logo" onerror="handleImgError(this, 'bear (1).png')"><img src="../Untitled design (18).png" alt="Navy JROTC Emblem" onerror="handleImgError(this, 'Untitled design (18).png')"><div class="mobile-brand-text"><h1>GRIZZLY COMPANY</h1><p>Mesa Ridge NJROTC</p></div></div>
+        <button class="drawer-close-btn" onclick="openDrawer()" aria-label="Open Navigation Menu" style="color:#ffffff;font-size:1.25rem;"><i class="fa-solid fa-bars"></i></button>
+    </div>
+    <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+    <div class="mobile-drawer" id="mobileDrawer">
+        <div class="drawer-header"><h3>UNIT NAVIGATION</h3><button class="drawer-close-btn" onclick="closeDrawer()" aria-label="Close Navigation Menu">&times;</button></div>
+        <div class="drawer-menu">
+            <a class="drawer-item" href="../home/"><i class="fa-solid fa-house"></i> Overview</a>
+            <a class="drawer-item" href="../events/"><i class="fa-solid fa-calendar-days"></i> Upcoming Events</a>
+            <a class="drawer-item" href="../donations/"><i class="fa-solid fa-hand-holding-dollar"></i> Donations &amp; Payments</a>
+            <a class="drawer-item" href="../academics/"><i class="fa-solid fa-book"></i> Academics &amp; Curriculum</a>
+            <a class="drawer-item" href="../coc/"><i class="fa-solid fa-sitemap"></i> Chain of Command</a>
+            <a class="drawer-item" href="../lowerstaff/"><i class="fa-solid fa-users-gear"></i> Lower Staff</a>
+            <a class="drawer-item" href="../teams/"><i class="fa-solid fa-users"></i> Teams</a>
+            <a class="drawer-item" href="../uniforms/"><i class="fa-solid fa-shirt"></i> Uniforms &amp; Guides</a>
+            <a class="drawer-item" href="../njrotc-rates-ranks/"><i class="fa-solid fa-award"></i> NJROTC Rates / Ranks</a>
+            <a class="drawer-item" href="../knowledge/"><i class="fa-solid fa-list-check"></i> Knowledge (General Orders)</a>
+            <a class="drawer-item" href="../cadet-ranks/"><i class="fa-solid fa-medal"></i> Cadet Rank Chart</a>
+            <a class="drawer-item" href="../usn-usmc-ranks/"><i class="fa-solid fa-anchor"></i> Navy &amp; Marines Ranks</a>
+            <a class="drawer-item" href="../gallery/"><i class="fa-solid fa-images"></i> Gallery</a>
+            <a class="drawer-item active" href="../contact/"><i class="fa-solid fa-location-dot"></i> Contact &amp; Location</a>
+        </div>
+    </div>
+    <header class="split-header">
+        <div class="nav-group">
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../home/">ABOUT <span class="plus-sign">+</span></a><div class="split-dropdown"><a href="../home/"><i class="fa-solid fa-house"></i> Overview &amp; POW</a><div class="split-sub-item"><a href="../coc/"><span><i class="fa-solid fa-sitemap"></i> Chain of Command</span><i class="fa-solid fa-chevron-right" style="color:var(--accent-gold);font-size:0.75rem;"></i></a><div class="split-sub-dropdown"><a href="../lowerstaff/"><i class="fa-solid fa-users-gear"></i> Lower Staff</a></div></div></div></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../events/">EVENTS</a></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../gallery/">GALLERY</a></div>
+        </div>
+        <a class="header-center-logos" href="../home/" title="Grizzly Company Home"><img src="../bear (1).png" alt="Mesa Ridge Grizzly Logo" onerror="handleImgError(this, 'bear (1).png')"><img src="../Untitled design (18).png" alt="Navy JROTC Emblem" onerror="handleImgError(this, 'Untitled design (18).png')"></a>
+        <div class="nav-group">
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../academics/">CADET INFO <span class="plus-sign">+</span></a><div class="split-dropdown"><a href="../academics/"><i class="fa-solid fa-book"></i> Academics &amp; Curriculum</a><a href="../teams/"><i class="fa-solid fa-users"></i> Teams</a><div class="split-sub-item"><a href="../uniforms/"><span><i class="fa-solid fa-shirt"></i> Uniforms</span><i class="fa-solid fa-chevron-right" style="color:var(--accent-gold);font-size:0.75rem;"></i></a><div class="split-sub-dropdown"><a href="../uniforms/"><i class="fa-solid fa-shirt"></i> Uniform Regs &amp; Guides</a><a href="../njrotc-rates-ranks/"><i class="fa-solid fa-medal"></i> NJROTC Rates / Ranks</a></div></div><div class="split-sub-item"><a href="../knowledge/"><span><i class="fa-solid fa-list-check"></i> Knowledge</span><i class="fa-solid fa-chevron-right" style="color:var(--accent-gold);font-size:0.75rem;"></i></a><div class="split-sub-dropdown"><a href="../knowledge/"><i class="fa-solid fa-list-check"></i> 11 General Orders</a><a href="../cadet-ranks/"><i class="fa-solid fa-medal"></i> Cadet Rank Chart</a><a href="../usn-usmc-ranks/"><i class="fa-solid fa-anchor"></i> USN &amp; USMC Ranks</a></div></div></div></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../donations/">DONATIONS &amp; STORE</a></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab active" href="../contact/">CONTACT</a></div>
+        </div>
+    </header>
+    <main>
+        <div id="contact" class="tab-content active">
+            <div class="card">
+                <h2><i class="fa-solid fa-location-dot"></i> Contact &amp; Unit Location</h2>
+                <p style="margin-bottom:24px;color:var(--text-muted);">Have questions about enrolling in NJROTC, upcoming events, booster support, or community Color Guard requests? Reach out to our Naval Science Instructors or visit our unit headquarters at Mesa Ridge High School.</p>
+                <div class="grid-2" style="margin-bottom:28px;">
+                    <div style="background:#ffffff;padding:24px;border:1px solid var(--border-color);border-top:3px solid var(--navy-main);display:flex;flex-direction:column;gap:18px;">
+                        <h3 style="color:var(--navy-main);font-size:1.25rem;font-weight:700;text-transform:uppercase;border-bottom:2px solid var(--border-color);padding-bottom:8px;"><i class="fa-solid fa-address-book" style="color:var(--accent-blue);"></i> Naval Science Instructors</h3>
+                        <div><div style="font-weight:700;color:var(--navy-main);font-size:1rem;">LCDR Tidwell, USN (Ret.)</div><div style="font-size:0.8rem;font-weight:700;color:var(--accent-blue);text-transform:uppercase;margin-bottom:4px;">Senior Naval Science Instructor (SNSI)</div><a href="mailto:tidwellc@wsd3.org" style="color:var(--text-main);text-decoration:none;font-size:0.9rem;display:inline-flex;align-items:center;gap:6px;"><i class="fa-solid fa-envelope" style="color:var(--navy-light);"></i> tidwellc@wsd3.org</a></div>
+                        <div style="border-top:1px solid var(--border-color);padding-top:16px;"><div style="font-weight:700;color:var(--navy-main);font-size:1rem;">SCPO Pearson, USN (Ret.)</div><div style="font-size:0.8rem;font-weight:700;color:var(--accent-blue);text-transform:uppercase;margin-bottom:4px;">Naval Science Instructor (NSI)</div><a href="mailto:pearsonandrew5@wsd3.org" style="color:var(--text-main);text-decoration:none;font-size:0.9rem;display:inline-flex;align-items:center;gap:6px;"><i class="fa-solid fa-envelope" style="color:var(--navy-light);"></i> pearsonandrew5@wsd3.org</a></div>
+                    </div>
+                    <div style="background:#ffffff;padding:24px;border:1px solid var(--border-color);border-top:3px solid var(--navy-main);display:flex;flex-direction:column;justify-content:space-between;gap:16px;">
+                        <div>
+                            <h3 style="color:var(--navy-main);font-size:1.25rem;font-weight:700;text-transform:uppercase;border-bottom:2px solid var(--border-color);padding-bottom:8px;margin-bottom:16px;"><i class="fa-solid fa-building-columns" style="color:var(--accent-blue);"></i> Unit Headquarters</h3>
+                            <p style="font-weight:700;color:var(--navy-main);font-size:1rem;margin-bottom:4px;">Mesa Ridge High School &mdash; NJROTC</p>
+                            <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:12px;">6070 Mesa Ridge Pkwy<br>Colorado Springs, CO 80911<br><strong>Classrooms:</strong> Rooms 112 &amp; 114</p>
+                            <p style="color:var(--text-muted);font-size:0.85rem;"><i class="fa-solid fa-clock" style="color:var(--navy-light);"></i> <strong>School Hours:</strong> Monday &ndash; Friday, 0730 &ndash; 1530</p>
+                        </div>
+                        <a href="https://www.google.com/maps/search/?api=1&query=Mesa+Ridge+High+School+6070+Mesa+Ridge+Pkwy+Colorado+Springs+CO+80911" target="_blank" rel="noopener noreferrer" class="add-cal-btn"><i class="fa-solid fa-diamond-turn-right"></i> Get Directions on Google Maps</a>
+                    </div>
+                </div>
+                <div style="width:100%;height:340px;border:1px solid var(--border-color);overflow:hidden;background:#e2e8f0;">
+                    <iframe title="Mesa Ridge High School Location" src="https://www.google.com/maps?q=6070+Mesa+Ridge+Pkwy,+Colorado+Springs,+CO+80911&output=embed" width="100%" height="100%" style="border:0;" allowfullscreen="" loading="lazy"></iframe>
+                </div>
+            </div>
+        </div>
+    </main>
+    <div class="mobile-bottom-bar">
+        <a class="bottom-action-item" href="../home/"><i class="fa-solid fa-house"></i><span>Home</span></a>
+        <a class="bottom-action-item" href="../events/"><i class="fa-solid fa-calendar-days"></i><span>Events</span></a>
+        <a class="bottom-action-item" href="../gallery/"><i class="fa-solid fa-images"></i><span>Gallery</span></a>
+        <a class="bottom-action-item active" href="../contact/"><i class="fa-solid fa-location-dot"></i><span>Contact</span></a>
+    </div>
+    <footer>
+        <p style="color:#ffffff;font-weight:700;margin-bottom:6px;">Mesa Ridge High School NJROTC &mdash; Grizzly Company</p>
+        <p style="margin-bottom:12px;">6070 Mesa Ridge Pkwy, Colorado Springs, CO 80911 &bull; Rooms 112 &amp; 114</p>
+        <button onclick="unlockOpsDrop()" style="background:none;border:1px solid var(--accent-gold);color:var(--accent-gold);padding:7px 15px;font-size:0.8rem;font-weight:700;text-transform:uppercase;cursor:pointer;"><i class="fa-solid fa-key"></i> Ops File Drop</button>
+    </footer>
+</body>
+</html>

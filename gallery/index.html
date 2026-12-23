@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gallery | Grizzly Company NJROTC</title>
+    <link rel="icon" href="../Untitled design (18).png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/styles.css">
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, onSnapshot, doc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'grizzly-company-web-app';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let app, auth, db;
+        if (firebaseConfig) {
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+            } catch (initErr) {
+                console.warn("Firebase initialization notice:", initErr);
+            }
+        }
+
+        let currentUser = null;
+
+        async function initCloudSync() {
+            if (!db || !auth) return;
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const userCred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = userCred.user;
+                } else {
+                    const userCred = await signInAnonymously(auth);
+                    currentUser = userCred.user;
+                }
+                if (!currentUser) return;
+
+                const galleryCol = collection(db, 'artifacts', appId, 'public', 'data', 'gallery_albums');
+                const photosCol = collection(db, 'artifacts', appId, 'public', 'data', 'gallery_photos');
+                let cloudAlbumsMap = {};
+
+                onSnapshot(galleryCol, (snapshot) => {
+                    snapshot.forEach((docSnap) => {
+                        const data = docSnap.data();
+                        if (data && data.name) {
+                            if (!cloudAlbumsMap[docSnap.id]) {
+                                cloudAlbumsMap[docSnap.id] = { id: docSnap.id, name: data.name, createdAt: data.createdAt || Date.now(), photoCount: data.photoCount || 0, images: [] };
+                            } else {
+                                cloudAlbumsMap[docSnap.id].name = data.name;
+                                cloudAlbumsMap[docSnap.id].createdAt = data.createdAt || Date.now();
+                                cloudAlbumsMap[docSnap.id].photoCount = data.photoCount || 0;
+                            }
+                        }
+                    });
+                    const activeDocIds = new Set(snapshot.docs.map(d => d.id));
+                    Object.keys(cloudAlbumsMap).forEach(id => { if (!activeDocIds.has(id)) delete cloudAlbumsMap[id]; });
+                    syncAndRender();
+                }, (error) => console.warn("Gallery network notice:", error));
+
+                onSnapshot(photosCol, (snapshot) => {
+                    Object.keys(cloudAlbumsMap).forEach(id => { cloudAlbumsMap[id].images = []; });
+                    const groupedPhotos = {};
+                    snapshot.forEach((docSnap) => {
+                        const photoData = docSnap.data();
+                        if (photoData && photoData.albumId && photoData.data) {
+                            if (!groupedPhotos[photoData.albumId]) groupedPhotos[photoData.albumId] = [];
+                            groupedPhotos[photoData.albumId].push({ index: photoData.index || 0, data: photoData.data });
+                        }
+                    });
+                    Object.keys(groupedPhotos).forEach(albumId => {
+                        if (cloudAlbumsMap[albumId]) {
+                            groupedPhotos[albumId].sort((a, b) => a.index - b.index);
+                            cloudAlbumsMap[albumId].images = groupedPhotos[albumId].map(p => p.data);
+                        }
+                    });
+                    syncAndRender();
+                }, (error) => console.warn("Photos network notice:", error));
+
+                function syncAndRender() {
+                    const cloudAlbums = Object.values(cloudAlbumsMap);
+                    cloudAlbums.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                    window.galleryAlbums = cloudAlbums;
+                    if (typeof window.renderGallery === 'function') window.renderGallery();
+                }
+            } catch (err) {
+                console.warn("Network Sync Note:", err);
+            }
+        }
+
+        window.saveAlbumToCloud = async function(albumDoc, compressedImages) {
+            if (!db || !auth) return;
+            try {
+                if (!auth.currentUser) await signInAnonymously(auth);
+                const albumRef = doc(db, 'artifacts', appId, 'public', 'data', 'gallery_albums', albumDoc.id);
+                await setDoc(albumRef, { id: albumDoc.id, name: albumDoc.name, createdAt: albumDoc.createdAt, photoCount: compressedImages.length });
+                for (let i = 0; i < compressedImages.length; i++) {
+                    const photoId = albumDoc.id + '_photo_' + i;
+                    const photoRef = doc(db, 'artifacts', appId, 'public', 'data', 'gallery_photos', photoId);
+                    await setDoc(photoRef, { albumId: albumDoc.id, index: i, data: compressedImages[i] });
+                }
+            } catch (e) { console.warn("Save warning:", e); }
+        };
+
+        window.deleteAlbumFromCloud = async function(albumId) {
+            if (!db || !auth) return;
+            try {
+                if (!auth.currentUser) await signInAnonymously(auth);
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'gallery_albums', albumId);
+                await deleteDoc(docRef);
+            } catch (e) { console.warn("Delete warning:", e); }
+        };
+
+        initCloudSync();
+    </script>
+    <link rel="stylesheet" href="../assets/css/styles.css">
+    <script src="../assets/js/site.js" defer></script>
+</head>
+<body>
+    <div class="mobile-top-bar">
+        <div class="mobile-brand"><img src="../bear (1).png" alt="Mesa Ridge Grizzly Logo" onerror="handleImgError(this, 'bear (1).png')"><img src="../Untitled design (18).png" alt="Navy JROTC Emblem" onerror="handleImgError(this, 'Untitled design (18).png')"><div class="mobile-brand-text"><h1>GRIZZLY COMPANY</h1><p>Mesa Ridge NJROTC</p></div></div>
+        <button class="drawer-close-btn" onclick="openDrawer()" aria-label="Open Navigation Menu" style="color:#ffffff;font-size:1.25rem;"><i class="fa-solid fa-bars"></i></button>
+    </div>
+    <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+    <div class="mobile-drawer" id="mobileDrawer">
+        <div class="drawer-header"><h3>UNIT NAVIGATION</h3><button class="drawer-close-btn" onclick="closeDrawer()" aria-label="Close Navigation Menu">&times;</button></div>
+        <div class="drawer-menu">
+            <a class="drawer-item" href="../home/"><i class="fa-solid fa-house"></i> Overview</a>
+            <a class="drawer-item" href="../events/"><i class="fa-solid fa-calendar-days"></i> Upcoming Events</a>
+            <a class="drawer-item" href="../donations/"><i class="fa-solid fa-hand-holding-dollar"></i> Donations &amp; Payments</a>
+            <a class="drawer-item" href="../academics/"><i class="fa-solid fa-book"></i> Academics &amp; Curriculum</a>
+            <a class="drawer-item" href="../coc/"><i class="fa-solid fa-sitemap"></i> Chain of Command</a>
+            <a class="drawer-item" href="../lowerstaff/"><i class="fa-solid fa-users-gear"></i> Lower Staff</a>
+            <a class="drawer-item" href="../teams/"><i class="fa-solid fa-users"></i> Teams</a>
+            <a class="drawer-item" href="../uniforms/"><i class="fa-solid fa-shirt"></i> Uniforms &amp; Guides</a>
+            <a class="drawer-item" href="../njrotc-rates-ranks/"><i class="fa-solid fa-award"></i> NJROTC Rates / Ranks</a>
+            <a class="drawer-item" href="../knowledge/"><i class="fa-solid fa-list-check"></i> Knowledge (General Orders)</a>
+            <a class="drawer-item" href="../cadet-ranks/"><i class="fa-solid fa-medal"></i> Cadet Rank Chart</a>
+            <a class="drawer-item" href="../usn-usmc-ranks/"><i class="fa-solid fa-anchor"></i> Navy &amp; Marines Ranks</a>
+            <a class="drawer-item active" href="../gallery/"><i class="fa-solid fa-images"></i> Gallery</a>
+            <a class="drawer-item" href="../contact/"><i class="fa-solid fa-location-dot"></i> Contact &amp; Location</a>
+        </div>
+    </div>
+    <header class="split-header">
+        <div class="nav-group">
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../home/">ABOUT <span class="plus-sign">+</span></a><div class="split-dropdown"><a href="../home/"><i class="fa-solid fa-house"></i> Overview &amp; POW</a><div class="split-sub-item"><a href="../coc/"><span><i class="fa-solid fa-sitemap"></i> Chain of Command</span><i class="fa-solid fa-chevron-right" style="color:var(--accent-gold);font-size:0.75rem;"></i></a><div class="split-sub-dropdown"><a href="../lowerstaff/"><i class="fa-solid fa-users-gear"></i> Lower Staff</a></div></div></div></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../events/">EVENTS</a></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab active" href="../gallery/">GALLERY</a></div>
+        </div>
+        <a class="header-center-logos" href="../home/" title="Grizzly Company Home"><img src="../bear (1).png" alt="Mesa Ridge Grizzly Logo" onerror="handleImgError(this, 'bear (1).png')"><img src="../Untitled design (18).png" alt="Navy JROTC Emblem" onerror="handleImgError(this, 'Untitled design (18).png')"></a>
+        <div class="nav-group">
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../academics/">CADET INFO <span class="plus-sign">+</span></a><div class="split-dropdown"><a href="../academics/"><i class="fa-solid fa-book"></i> Academics &amp; Curriculum</a><a href="../teams/"><i class="fa-solid fa-users"></i> Teams</a><div class="split-sub-item"><a href="../uniforms/"><span><i class="fa-solid fa-shirt"></i> Uniforms</span><i class="fa-solid fa-chevron-right" style="color:var(--accent-gold);font-size:0.75rem;"></i></a><div class="split-sub-dropdown"><a href="../uniforms/"><i class="fa-solid fa-shirt"></i> Uniform Regs &amp; Guides</a><a href="../njrotc-rates-ranks/"><i class="fa-solid fa-medal"></i> NJROTC Rates / Ranks</a></div></div><div class="split-sub-item"><a href="../knowledge/"><span><i class="fa-solid fa-list-check"></i> Knowledge</span><i class="fa-solid fa-chevron-right" style="color:var(--accent-gold);font-size:0.75rem;"></i></a><div class="split-sub-dropdown"><a href="../knowledge/"><i class="fa-solid fa-list-check"></i> 11 General Orders</a><a href="../cadet-ranks/"><i class="fa-solid fa-medal"></i> Cadet Rank Chart</a><a href="../usn-usmc-ranks/"><i class="fa-solid fa-anchor"></i> USN &amp; USMC Ranks</a></div></div></div></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../donations/">DONATIONS &amp; STORE</a></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../contact/">CONTACT</a></div>
+        </div>
+    </header>
+    <main>
+        <div id="gallery" class="tab-content active">
+            <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-bottom:2px solid var(--border-color);padding-bottom:12px;margin-bottom:18px;">
+                    <h2 style="border-bottom:none;padding-bottom:0;margin-bottom:0;"><i class="fa-solid fa-images"></i> Dynamic Unit Gallery</h2>
+                    <button onclick="unlockOpsDrop()" style="background-color:var(--navy-main);color:var(--accent-gold);border:1px solid var(--navy-main);padding:10px 18px;font-weight:700;text-transform:uppercase;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:0.85rem;"><i class="fa-solid fa-key"></i> Ops File Drop</button>
+                </div>
+                <p style="margin-bottom:20px;color:var(--text-muted);">Click on any folder to open its full photo album. Operations Officers can click <strong>Ops File Drop</strong> to upload new event folders across all devices.</p>
+                <div id="galleryAlbumsContainer"></div>
+            </div>
+        </div>
+        <div id="albumViewModal" class="modal-backdrop">
+            <div class="modal-panel">
+                <button class="modal-close" onclick="closeAlbumModal()" aria-label="Close Album Modal">&times;</button>
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-bottom:2px solid var(--border-color);padding-bottom:12px;margin-bottom:20px;">
+                    <h3 style="color:var(--navy-main);font-size:1.35rem;font-weight:700;text-transform:uppercase;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-folder-open" style="color:var(--accent-gold);"></i> <span id="modalAlbumTitle">Folder</span><span id="modalAlbumPhotoCount" style="font-size:0.9rem;font-weight:600;color:var(--text-muted);">(0 photos)</span></h3>
+                    <button onclick="deleteCurrentOpenAlbum()" style="background:none;border:1px solid var(--tba-red);color:var(--tba-red);padding:6px 12px;cursor:pointer;font-size:0.82rem;font-weight:700;text-transform:uppercase;display:inline-flex;align-items:center;gap:6px;margin-right:28px;"><i class="fa-solid fa-lock"></i> Delete Folder (Ops Only)</button>
+                </div>
+                <div class="gallery-grid" id="modalAlbumPhotosGrid"></div>
+            </div>
+        </div>
+        <div id="opsKeycodeModal" class="modal-backdrop">
+            <div class="modal-panel narrow">
+                <button class="modal-close" onclick="closeKeycodeModal()" aria-label="Close Keycode Modal">&times;</button>
+                <h3 id="opsKeycodeTitle" style="color:var(--navy-main);font-size:1.35rem;font-weight:700;text-transform:uppercase;margin-bottom:8px;">Operations Department Authorization</h3>
+                <p id="opsKeycodeDesc" style="font-size:0.88rem;color:var(--text-muted);margin-bottom:16px;">Enter the Operations Key Code to unlock the media folder upload dropzone.</p>
+                <form onsubmit="submitKeycodeModal(event)" style="display:flex;flex-direction:column;gap:12px;">
+                    <input id="opsKeycodeInput" type="password" autocomplete="off" placeholder="Enter Key Code" style="width:100%;padding:12px 14px;border:2px solid var(--navy-main);font-size:0.95rem;color:var(--navy-main);background:#ffffff;">
+                    <div id="opsKeycodeError" style="display:none;color:var(--tba-red);font-size:0.84rem;font-weight:700;"></div>
+                    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:4px;">
+                        <button type="button" onclick="closeKeycodeModal()" style="padding:10px 16px;border:1px solid var(--border-color);background:#f1f5f9;color:var(--navy-main);font-weight:700;text-transform:uppercase;cursor:pointer;">Cancel</button>
+                        <button type="submit" style="padding:10px 20px;border:1px solid var(--navy-main);background:var(--navy-main);color:var(--accent-gold);font-weight:700;text-transform:uppercase;cursor:pointer;">Authorize</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div id="opsDropModal" class="modal-backdrop">
+            <div class="modal-panel narrow">
+                <button class="modal-close" onclick="closeOpsModal()" aria-label="Close Ops File Drop Modal">&times;</button>
+                <h3 style="color:var(--navy-main);font-size:1.35rem;font-weight:700;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-cloud-arrow-up" style="color:var(--accent-blue);"></i> Operations Media Folder Drop</h3>
+                <p style="font-size:0.88rem;color:var(--text-muted);margin-bottom:20px;">Select a folder of photos from your computer to publish an album across all devices.</p>
+                <label for="folderInput" style="display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px dashed var(--navy-main);background:var(--light-blue-hover);padding:36px 20px;text-align:center;cursor:pointer;">
+                    <i class="fa-solid fa-folder-plus" style="font-size:2.5rem;color:var(--navy-main);margin-bottom:12px;"></i>
+                    <span style="font-weight:700;color:var(--navy-main);font-size:1rem;">Click to Select a Photo Folder</span>
+                    <span style="font-size:0.82rem;color:var(--text-muted);margin-top:4px;">Automatically names the album after your folder</span>
+                    <input type="file" id="folderInput" webkitdirectory directory multiple accept="image/*" style="display:none;" onchange="handleFolderUpload(this.files)">
+                </label>
+            </div>
+        </div>
+    </main>
+    <div class="mobile-bottom-bar">
+        <a class="bottom-action-item" href="../home/"><i class="fa-solid fa-house"></i><span>Home</span></a>
+        <a class="bottom-action-item" href="../events/"><i class="fa-solid fa-calendar-days"></i><span>Events</span></a>
+        <a class="bottom-action-item active" href="../gallery/"><i class="fa-solid fa-images"></i><span>Gallery</span></a>
+        <a class="bottom-action-item" href="../contact/"><i class="fa-solid fa-location-dot"></i><span>Contact</span></a>
+    </div>
+    <footer>
+        <p style="color:#ffffff;font-weight:700;margin-bottom:6px;">Mesa Ridge High School NJROTC &mdash; Grizzly Company</p>
+        <p style="margin-bottom:12px;">6070 Mesa Ridge Pkwy, Colorado Springs, CO 80911 &bull; Rooms 112 &amp; 114</p>
+        <button onclick="unlockOpsDrop()" style="background:none;border:1px solid var(--accent-gold);color:var(--accent-gold);padding:7px 15px;font-size:0.8rem;font-weight:700;text-transform:uppercase;cursor:pointer;"><i class="fa-solid fa-key"></i> Ops File Drop</button>
+    </footer>
+</body>
+</html>

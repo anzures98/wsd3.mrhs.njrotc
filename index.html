@@ -6,9 +6,13 @@
     <title>Grizzly Company | Mesa Ridge High School NJROTC</title>
     <!-- Favicon -->
     <link rel="icon" href="Untitled design (18).png" type="image/png">
+    <!-- Google Fonts: Barlow Condensed & Oswald for display headings, Inter for UI/body -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
     <!-- FontAwesome icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
+
     <!-- FIREBASE CLOUD STORAGE INTEGRATION -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -17,15 +21,17 @@
 
         // Global Shared App Identifier & Database Setup
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'grizzly-company-web-app';
-        
-        // Strictly parse live environment config
         const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
 
         let app, auth, db;
         if (firebaseConfig) {
-            app = initializeApp(firebaseConfig);
-            auth = getAuth(app);
-            db = getFirestore(app);
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+            } catch (initErr) {
+                console.warn("Firebase initialization notice:", initErr);
+            }
         }
 
         let currentUser = null;
@@ -56,7 +62,13 @@
                         const data = docSnap.data();
                         if (data && data.name) {
                             if (!cloudAlbumsMap[docSnap.id]) {
-                                cloudAlbumsMap[docSnap.id] = { id: docSnap.id, name: data.name, createdAt: data.createdAt || Date.now(), photoCount: data.photoCount || 0, images: [] };
+                                cloudAlbumsMap[docSnap.id] = {
+                                    id: docSnap.id,
+                                    name: data.name,
+                                    createdAt: data.createdAt || Date.now(),
+                                    photoCount: data.photoCount || 0,
+                                    images: []
+                                };
                             } else {
                                 cloudAlbumsMap[docSnap.id].name = data.name;
                                 cloudAlbumsMap[docSnap.id].createdAt = data.createdAt || Date.now();
@@ -64,15 +76,14 @@
                             }
                         }
                     });
-                    
-                    // Remove local albums deleted from cloud
+
                     const activeDocIds = new Set(snapshot.docs.map(d => d.id));
                     Object.keys(cloudAlbumsMap).forEach(id => {
                         if (!activeDocIds.has(id)) {
                             delete cloudAlbumsMap[id];
                         }
                     });
-                    
+
                     syncAndRender();
                 }, (error) => {
                     console.warn("Gallery network notice:", error);
@@ -80,14 +91,19 @@
 
                 // Real-time multi-device subscription for photos
                 onSnapshot(photosCol, (snapshot) => {
-                    Object.keys(cloudAlbumsMap).forEach(id => cloudAlbumsMap[id].images = []);
-                    
+                    Object.keys(cloudAlbumsMap).forEach(id => {
+                        cloudAlbumsMap[id].images = [];
+                    });
+
                     const groupedPhotos = {};
                     snapshot.forEach((docSnap) => {
                         const photoData = docSnap.data();
                         if (photoData && photoData.albumId && photoData.data) {
                             if (!groupedPhotos[photoData.albumId]) groupedPhotos[photoData.albumId] = [];
-                            groupedPhotos[photoData.albumId].push({ index: photoData.index || 0, data: photoData.data });
+                            groupedPhotos[photoData.albumId].push({
+                                index: photoData.index || 0,
+                                data: photoData.data
+                            });
                         }
                     });
 
@@ -109,7 +125,6 @@
                     window.galleryAlbums = cloudAlbums;
                     renderGallery();
                 }
-
             } catch (err) {
                 console.warn("Network Sync Note:", err);
             }
@@ -122,8 +137,7 @@
                 if (!auth.currentUser) {
                     await signInAnonymously(auth);
                 }
-                
-                // Save main album document to public collection
+
                 const albumRef = doc(db, 'artifacts', appId, 'public', 'data', 'gallery_albums', albumDoc.id);
                 await setDoc(albumRef, {
                     id: albumDoc.id,
@@ -132,7 +146,6 @@
                     photoCount: compressedImages.length
                 });
 
-                // Stream individual photo documents to public collection for unlimited scale
                 for (let i = 0; i < compressedImages.length; i++) {
                     const photoId = albumDoc.id + '_photo_' + i;
                     const photoRef = doc(db, 'artifacts', appId, 'public', 'data', 'gallery_photos', photoId);
@@ -142,7 +155,7 @@
                         data: compressedImages[i]
                     });
                 }
-            } catch(e) {
+            } catch (e) {
                 console.warn("Save warning:", e);
             }
         };
@@ -156,7 +169,7 @@
                 }
                 const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'gallery_albums', albumId);
                 await deleteDoc(docRef);
-            } catch(e) {
+            } catch (e) {
                 console.warn("Delete warning:", e);
             }
         };
@@ -164,31 +177,79 @@
         initCloudSync();
     </script>
 
-    <!-- GLOBAL FUNCTIONS PRE-LOADED IN HEAD TO PREVENT EARLY ONERROR/REFERENCEERRORS -->
+    <!-- GLOBAL FUNCTIONS PRE-LOADED IN HEAD -->
     <script>
+        function getFallbackSvg(label) {
+            const safeLabel = String(label || 'UNIT ASSET').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return `
+                <div class="img-fallback" role="img" aria-label="${safeLabel}">
+                    <svg viewBox="0 0 96 96" class="fallback-crest" aria-hidden="true">
+                        <polygon points="48,6 86,22 86,56 48,90 10,56 10,22" fill="none" stroke="currentColor" stroke-width="3" />
+                        <line x1="48" y1="22" x2="48" y2="70" stroke="currentColor" stroke-width="3" />
+                        <line x1="34" y1="32" x2="62" y2="32" stroke="currentColor" stroke-width="3" />
+                        <polyline points="26,52 48,72 70,52" fill="none" stroke="currentColor" stroke-width="3" />
+                    </svg>
+                    <span>${safeLabel}</span>
+                </div>
+            `;
+        }
+
         function handleImgError(imgElement, name) {
-            const parent = imgElement.parentElement;
-            if (parent) {
-                parent.innerHTML = `
-                    <div class="img-fallback">
-                        <i class="fa-solid fa-image"></i>
-                        <span>${name}</span>
-                    </div>
-                `;
+            if (!imgElement || !imgElement.parentElement) return;
+            imgElement.parentElement.innerHTML = getFallbackSvg(name);
+        }
+
+        function handleCocImgError(imgElement, primaryAlt, name) {
+            if (!imgElement) return;
+            const upperSrc = imgElement.getAttribute('data-upper-src');
+            if (upperSrc && !imgElement.dataset.triedUpper) {
+                imgElement.dataset.triedUpper = 'true';
+                imgElement.src = upperSrc;
+                return;
             }
+            handleImgError(imgElement, name || primaryAlt || 'BILLET');
+        }
+
+        function syncHeaderActiveState(tabId) {
+            const navTabs = document.querySelectorAll('.split-nav-btn.nav-tab');
+            navTabs.forEach(btn => btn.classList.remove('active'));
+
+            const tabToNavMap = {
+                overview: 'overview',
+                coc: 'overview',
+                lowerstaff: 'overview',
+                events: 'events',
+                gallery: 'gallery',
+                academics: 'academics',
+                teams: 'academics',
+                uniforms: 'academics',
+                'njrotc-rates-ranks': 'academics',
+                knowledge: 'academics',
+                'cadet-ranks': 'academics',
+                'usn-usmc-ranks': 'academics',
+                donations: 'donations',
+                contact: 'contact'
+            };
+
+            const targetSection = tabToNavMap[tabId] || 'overview';
+            navTabs.forEach(btn => {
+                const handler = btn.getAttribute('onclick') || '';
+                if (handler.includes(`'${targetSection}'`)) {
+                    btn.classList.add('active');
+                }
+            });
         }
 
         function switchTab(evt, tabId) {
             const contents = document.querySelectorAll('.tab-content');
             contents.forEach(c => c.classList.remove('active'));
 
-            const tabs = document.querySelectorAll('.nav-tab');
-            tabs.forEach(t => t.classList.remove('active'));
-
-            document.getElementById(tabId).classList.add('active');
-            if (evt && evt.currentTarget) {
-                evt.currentTarget.classList.add('active');
+            const target = document.getElementById(tabId);
+            if (target) {
+                target.classList.add('active');
             }
+
+            syncHeaderActiveState(tabId);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -196,9 +257,13 @@
             const contents = document.querySelectorAll('.tab-content');
             contents.forEach(c => c.classList.remove('active'));
 
-            document.getElementById(tabId).classList.add('active');
+            const target = document.getElementById(tabId);
+            if (target) {
+                target.classList.add('active');
+            }
 
-            // Sync Bottom Nav item active state
+            syncHeaderActiveState(tabId);
+
             const bottomItems = document.querySelectorAll('.bottom-action-item');
             bottomItems.forEach(b => b.classList.remove('active'));
 
@@ -207,11 +272,11 @@
                 targetBottomBtn.classList.add('active');
             }
 
-            // Sync Drawer item active state
             const drawerItems = document.querySelectorAll('.drawer-item');
             drawerItems.forEach(d => {
                 d.classList.remove('active');
-                if (d.getAttribute('onclick') && d.getAttribute('onclick').includes(tabId)) {
+                const onclickAttr = d.getAttribute('onclick') || '';
+                if (onclickAttr.includes(`'${tabId}'`)) {
                     d.classList.add('active');
                 }
             });
@@ -242,6 +307,7 @@
            DYNAMIC FOLDER-BASED GALLERY & FILE DROP SYSTEM
            ------------------------------------------------------------- */
         window.galleryAlbums = [];
+        window.pendingDeleteAlbumId = null;
 
         function renderGallery() {
             const container = document.getElementById('galleryAlbumsContainer');
@@ -251,10 +317,10 @@
 
             if (albums.length === 0) {
                 container.innerHTML = `
-                    <div style="text-align: center; padding: 40px; border: 2px dashed var(--border-color); color: var(--text-muted);">
-                        <i class="fa-solid fa-folder-open" style="font-size: 2.5rem; margin-bottom: 12px; color: var(--navy-light);"></i>
-                        <p style="font-size: 1rem; font-weight: 600;">No Gallery Folders Uploaded Yet</p>
-                        <p style="font-size: 0.85rem; margin-top: 4px;">Ops Officers can click <strong>"Ops File Drop"</strong> above or in the footer to upload media folders.</p>
+                    <div class="gallery-empty-state">
+                        <i class="fa-solid fa-folder-open"></i>
+                        <p class="empty-title">No Gallery Folders Uploaded Yet</p>
+                        <p class="empty-sub">Ops Officers can click <strong>Ops File Drop</strong> above or in the footer to upload media folders.</p>
                     </div>
                 `;
                 return;
@@ -265,21 +331,21 @@
                     ${albums.map((album, albumIndex) => {
                         const count = album.images ? album.images.length : (album.photoCount || 0);
                         const previewImg = (album.images && album.images.length > 0) ? album.images[0] : '';
+                        const albumKey = album.id || String(albumIndex);
                         return `
-                            <div onclick="openAlbumModal('${album.id || albumIndex}')" style="background: #ffffff; border: 1px solid var(--border-color); cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease; position: relative;" onmouseover="this.style.borderColor='var(--accent-blue)';" onmouseout="this.style.borderColor='var(--border-color)';">
-                                <div style="height: 160px; background: var(--navy-dark); overflow: hidden; display: flex; align-items: center; justify-content: center; position: relative;">
-                                    ${previewImg ? `<img src="${previewImg}" style="width: 100%; height: 100%; object-fit: cover;">` : `
-                                        <i class="fa-solid fa-folder" style="font-size: 3.5rem; color: var(--accent-gold);"></i>
-                                    `}
-                                    <div style="position: absolute; bottom: 8px; right: 8px; background: rgba(7, 22, 40, 0.85); color: #ffffff; padding: 4px 8px; font-size: 0.75rem; font-weight: 700;">
+                            <div class="album-card" onclick="openAlbumModal('${albumKey}')">
+                                <div class="album-cover">
+                                    ${previewImg
+                                        ? `<img src="${previewImg}" alt="${album.name}">`
+                                        : `<i class="fa-solid fa-folder"></i>`
+                                    }
+                                    <div class="album-count-badge">
                                         <i class="fa-solid fa-images"></i> ${count} photos
                                     </div>
                                 </div>
-                                <div style="padding: 16px;">
-                                    <h3 style="color: var(--navy-main); font-size: 1.05rem; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
-                                        <i class="fa-solid fa-folder" style="color: var(--accent-gold);"></i> ${album.name}
-                                    </h3>
-                                    <p style="font-size: 0.78rem; color: var(--text-muted);">Click to open folder</p>
+                                <div class="album-body">
+                                    <h3><i class="fa-solid fa-folder"></i> ${album.name}</h3>
+                                    <p>Click to open folder</p>
                                 </div>
                             </div>
                         `;
@@ -294,43 +360,113 @@
 
             document.getElementById('modalAlbumTitle').innerText = album.name;
             document.getElementById('modalAlbumPhotoCount').innerText = `(${album.images ? album.images.length : 0} photos)`;
-            
+
             const grid = document.getElementById('modalAlbumPhotosGrid');
-            grid.innerHTML = (album.images || []).map(imgData => `
+            grid.innerHTML = (album.images || []).map((imgData, idx) => `
                 <div class="gallery-item">
-                    <img src="${imgData}" alt="Photo" onerror="handleImgError(this, 'Photo')">
+                    <img src="${imgData}" alt="Album Photo ${idx + 1}" onerror="handleImgError(this, 'Photo')">
                 </div>
             `).join('');
 
-            document.getElementById('albumViewModal').setAttribute('data-target-id', album.id || albumIdOrIndex);
-            document.getElementById('albumViewModal').style.display = 'block';
+            const modal = document.getElementById('albumViewModal');
+            modal.setAttribute('data-target-id', album.id || albumIdOrIndex);
+            modal.style.display = 'block';
         }
 
         function closeAlbumModal() {
-            document.getElementById('albumViewModal').style.display = 'none';
+            const modal = document.getElementById('albumViewModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function openKeycodeModal(mode, targetId) {
+            const modal = document.getElementById('opsKeycodeModal');
+            const input = document.getElementById('opsKeycodeInput');
+            const errorEl = document.getElementById('opsKeycodeError');
+            const titleEl = document.getElementById('opsKeycodeTitle');
+            const descEl = document.getElementById('opsKeycodeDesc');
+
+            modal.dataset.mode = mode;
+            modal.dataset.targetId = targetId || '';
+            if (errorEl) {
+                errorEl.style.display = 'none';
+                errorEl.innerText = '';
+            }
+            if (titleEl) {
+                titleEl.innerText = mode === 'delete'
+                    ? 'Confirm Folder Deletion'
+                    : 'Operations Department Authorization';
+            }
+            if (descEl) {
+                descEl.innerText = mode === 'delete'
+                    ? 'Enter the Operations Key Code to permanently remove this folder across all devices.'
+                    : 'Enter the Operations Key Code to unlock the media folder upload dropzone.';
+            }
+            if (input) {
+                input.value = '';
+                modal.style.display = 'block';
+                setTimeout(() => input.focus(), 40);
+            }
+        }
+
+        function closeKeycodeModal() {
+            const modal = document.getElementById('opsKeycodeModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function submitKeycodeModal(event) {
+            if (event) event.preventDefault();
+            const modal = document.getElementById('opsKeycodeModal');
+            const input = document.getElementById('opsKeycodeInput');
+            const errorEl = document.getElementById('opsKeycodeError');
+            const mode = modal.dataset.mode || 'drop';
+            const targetId = modal.dataset.targetId || '';
+            const passcode = (input ? input.value : '').trim();
+
+            if (passcode !== '1317') {
+                if (errorEl) {
+                    errorEl.innerText = 'Incorrect Key Code. Access Denied.';
+                    errorEl.style.display = 'block';
+                }
+                return;
+            }
+
+            closeKeycodeModal();
+
+            if (mode === 'delete') {
+                if (typeof targetId === 'string' && targetId.startsWith('album_')) {
+                    if (window.deleteAlbumFromCloud) {
+                        window.deleteAlbumFromCloud(targetId);
+                    }
+                    window.galleryAlbums = window.galleryAlbums.filter(a => a.id !== targetId);
+                } else {
+                    const idx = Number(targetId);
+                    if (!Number.isNaN(idx)) {
+                        window.galleryAlbums.splice(idx, 1);
+                    }
+                }
+                closeAlbumModal();
+                renderGallery();
+                showToast('Folder deleted across all devices.');
+            } else {
+                document.getElementById('opsDropModal').style.display = 'block';
+            }
+        }
+
+        function unlockOpsDrop() {
+            openKeycodeModal('drop', '');
         }
 
         function deleteCurrentOpenAlbum() {
             const modal = document.getElementById('albumViewModal');
             const targetId = modal.getAttribute('data-target-id');
             if (targetId) {
-                closeAlbumModal();
-                deleteAlbum(targetId);
+                openKeycodeModal('delete', targetId);
             }
         }
-
-        function unlockOpsDrop() {
-            const passcode = window.prompt("Enter Operations Department Key Code:");
-            if (passcode === "1317") {
-                document.getElementById('opsDropModal').style.display = 'block';
-            } else if (passcode !== null) {
-                showToast("Incorrect Key Code. Access Denied.");
-            }
-        }
-
 
         function closeOpsModal() {
-            document.getElementById('opsDropModal').style.display = 'none';
+            const modal = document.getElementById('opsDropModal');
+            if (modal) modal.style.display = 'none';
         }
 
         // Optimized Image Compressor
@@ -407,12 +543,10 @@
                         createdAt: Date.now()
                     };
 
-                    // Local immediate UI update
                     window.galleryAlbums.unshift(newAlbum);
                     renderGallery();
                     closeOpsModal();
 
-                    // Broadcast to cloud for all devices
                     if (window.saveAlbumToCloud) {
                         window.saveAlbumToCloud(newAlbum, imageDataArray).then(() => {
                             showToast(`Published "${folderName}" (${imageDataArray.length} photos) to all devices!`);
@@ -434,31 +568,12 @@
             processNext();
         }
 
-        function deleteAlbum(albumIdOrIndex) {
-            const passcode = window.prompt("Enter Operations Key Code to delete this folder:");
-            if (passcode === "1317") {
-                if (typeof albumIdOrIndex === 'string' && albumIdOrIndex.startsWith('album_')) {
-                    if (window.deleteAlbumFromCloud) {
-                        window.deleteAlbumFromCloud(albumIdOrIndex);
-                    }
-                    window.galleryAlbums = window.galleryAlbums.filter(a => a.id !== albumIdOrIndex);
-                } else {
-                    window.galleryAlbums.splice(albumIdOrIndex, 1);
-                }
-                renderGallery();
-                showToast("Folder deleted across all devices.");
-            } else if (passcode !== null) {
-                showToast("Incorrect Key Code. Access Denied.");
-            }
-        }
-
-        /* Custom Notification Helpers */
         function showToast(msg) {
             let toast = document.getElementById('grizzlyToast');
             if (!toast) {
                 toast = document.createElement('div');
                 toast.id = 'grizzlyToast';
-                toast.style.cssText = 'position:fixed; bottom:24px; right:24px; background:var(--navy-dark); color:#ffffff; border:2px solid var(--accent-gold); padding:14px 20px; z-index:20000; font-weight:600; font-size:0.9rem; box-shadow:0 4px 12px rgba(0,0,0,0.4);';
+                toast.style.cssText = 'position:fixed; bottom:24px; right:24px; background:#071628; color:#ffffff; border:2px solid #fbbf24; padding:14px 20px; z-index:20000; font-weight:600; font-size:0.9rem; box-shadow:0 8px 24px rgba(7,22,40,0.35);';
                 document.body.appendChild(toast);
             }
             toast.innerText = msg;
@@ -474,25 +589,28 @@
 
     <style>
         :root {
-            --bg-body: #f1f5f9;
+            --bg-body: #f4f7fb;
             --bg-card: #ffffff;
-            --text-main: #0f172a;
+            --bg-subtle: #edf2f7;
+            --text-main: #0b2239;
             --text-muted: #475569;
             --border-color: #cbd5e1;
+            --border-navy: #0b2239;
             --navy-dark: #071628;
             --navy-main: #0b2239;
             --navy-light: #1e3a8a;
-            --accent-blue: #2563eb;
+            --accent-blue: #1d4ed8;
             --light-blue-hover: #eff6ff;
-            --tba-red: #dc2626;
+            --tba-red: #b91c1c;
             --accent-gold: #fbbf24;
         }
 
-        /* Modern Athletic-Military Aesthetics */
-        * {
+        /* Crisp zero-radius geometry across all elements */
+        *, *::before, *::after {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
+            border-radius: 0px !important;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
         }
 
@@ -502,9 +620,13 @@
             overflow-x: hidden;
             background-color: var(--bg-body);
             color: var(--text-main);
-            line-height: 1.5;
+            line-height: 1.55;
             -webkit-text-size-adjust: 100%;
-            padding-bottom: 0px;
+        }
+
+        h1, h2, h3, h4, .display-font {
+            font-family: 'Barlow Condensed', 'Oswald', 'Inter', sans-serif;
+            letter-spacing: 0.03em;
         }
 
         /* CENTERED SPLIT-NAV HEADER */
@@ -512,43 +634,44 @@
             width: 100%;
             background-color: var(--navy-dark);
             color: #ffffff;
-            border-bottom: 3px solid var(--navy-light);
-            padding: 16px 32px;
+            border-bottom: 3px solid var(--accent-gold);
+            padding: 12px 28px;
             display: flex;
             justify-content: center;
             align-items: center;
-            gap: 36px;
+            gap: 32px;
             position: sticky;
             top: 0;
             z-index: 9990;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 4px 18px rgba(7, 22, 40, 0.25);
         }
 
         .nav-group {
             display: flex;
             align-items: center;
-            gap: 24px;
+            gap: 22px;
         }
 
         .header-center-logos {
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 14px;
-            padding: 0 12px;
+            gap: 12px;
+            padding: 4px 12px;
+            border-left: 1px solid rgba(255, 255, 255, 0.18);
+            border-right: 1px solid rgba(255, 255, 255, 0.18);
             cursor: pointer;
-            transition: transform 0.2s ease;
+            transition: transform 0.15s ease;
         }
 
         .header-center-logos:hover {
-            transform: scale(1.04);
+            transform: scale(1.03);
         }
 
         .header-center-logos img {
-            width: 64px;
-            height: 64px;
+            width: 56px;
+            height: 56px;
             object-fit: contain;
-            filter: drop-shadow(0 2px 8px rgba(37, 99, 235, 0.45));
         }
 
         .split-nav-item {
@@ -560,26 +683,29 @@
             background: none;
             border: none;
             color: #f8fafc;
-            font-size: 0.85rem;
-            font-weight: 800;
-            letter-spacing: 0.8px;
+            font-family: 'Barlow Condensed', 'Oswald', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
             text-transform: uppercase;
             cursor: pointer;
-            padding: 10px 4px;
+            padding: 10px 6px;
             display: flex;
             align-items: center;
             gap: 5px;
-            transition: color 0.15s ease;
+            border-bottom: 2px solid transparent;
+            transition: color 0.15s ease, border-color 0.15s ease;
         }
 
         .split-nav-btn .plus-sign {
             color: var(--accent-gold);
-            font-weight: 900;
-            font-size: 0.95rem;
+            font-weight: 800;
         }
 
-        .split-nav-btn:hover, .split-nav-btn.active {
+        .split-nav-btn:hover,
+        .split-nav-btn.active {
             color: var(--accent-gold);
+            border-bottom-color: var(--accent-gold);
         }
 
         /* Dropdown Menu for Split Header */
@@ -588,14 +714,14 @@
             position: absolute;
             top: 100%;
             left: 0;
-            min-width: 220px;
-            background-color: var(--navy-main);
-            border: 1px solid var(--navy-light);
-            border-top: 3px solid var(--accent-gold);
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            min-width: 236px;
+            background-color: #ffffff;
+            border: 1px solid var(--border-navy);
+            border-top: 3px solid var(--navy-light);
+            box-shadow: 0 12px 26px rgba(7, 22, 40, 0.22);
             z-index: 10000;
             flex-direction: column;
-            padding: 6px 0;
+            padding: 4px 0;
         }
 
         .split-nav-item:hover .split-dropdown {
@@ -603,14 +729,15 @@
         }
 
         .split-dropdown button {
-            background: none;
+            background: #ffffff;
             border: none;
-            color: #e2e8f0;
-            padding: 11px 18px;
+            border-bottom: 1px solid #e2e8f0;
+            color: var(--navy-main);
+            padding: 11px 16px;
             text-align: left;
             font-size: 0.82rem;
             font-weight: 700;
-            letter-spacing: 0.4px;
+            letter-spacing: 0.04em;
             text-transform: uppercase;
             cursor: pointer;
             display: flex;
@@ -619,12 +746,16 @@
             transition: background 0.15s ease, color 0.15s ease;
         }
 
+        .split-dropdown button:last-child {
+            border-bottom: none;
+        }
+
         .split-dropdown button:hover {
-            background-color: var(--navy-light);
+            background-color: var(--navy-main);
             color: #ffffff;
         }
 
-        /* Nested Hover Submenu for Knowledge */
+        /* Nested Hover Submenu */
         .split-sub-item {
             position: relative;
             width: 100%;
@@ -640,14 +771,14 @@
             position: absolute;
             top: 0;
             left: 100%;
-            min-width: 240px;
-            background-color: var(--navy-main);
-            border: 1px solid var(--navy-light);
+            min-width: 236px;
+            background-color: #ffffff;
+            border: 1px solid var(--border-navy);
             border-left: 3px solid var(--accent-gold);
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 12px 26px rgba(7, 22, 40, 0.22);
             z-index: 10001;
             flex-direction: column;
-            padding: 6px 0;
+            padding: 4px 0;
         }
 
         .split-sub-item:hover .split-sub-dropdown {
@@ -672,30 +803,27 @@
             left: 0;
             width: 100vw;
             height: 100vh;
-            background: rgba(0, 0, 0, 0.6);
+            background: rgba(7, 22, 40, 0.65);
             z-index: 9998;
-            opacity: 0;
-            transition: opacity 0.25s ease;
         }
 
         .drawer-overlay.open {
             display: block;
-            opacity: 1;
         }
 
         .mobile-drawer {
             position: fixed;
             top: 0;
-            right: -280px;
-            width: 280px;
+            right: -290px;
+            width: 290px;
             height: 100vh;
             background-color: var(--navy-dark);
-            border-left: 2px solid var(--navy-light);
+            border-left: 2px solid var(--accent-gold);
             z-index: 9999;
             display: flex;
             flex-direction: column;
-            transition: right 0.25s ease;
-            box-shadow: -4px 0 12px rgba(0,0,0,0.4);
+            transition: right 0.22s ease;
+            box-shadow: -6px 0 20px rgba(0, 0, 0, 0.35);
         }
 
         .mobile-drawer.open {
@@ -703,9 +831,9 @@
         }
 
         .drawer-header {
-            padding: 20px;
+            padding: 18px 20px;
             background-color: var(--navy-main);
-            border-bottom: 2px solid var(--border-color);
+            border-bottom: 2px solid var(--accent-gold);
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -713,56 +841,59 @@
         }
 
         .drawer-header h3 {
-            font-size: 1.05rem;
+            font-size: 1.15rem;
             font-weight: 700;
+            text-transform: uppercase;
         }
 
         .drawer-close-btn {
             background: none;
             border: none;
-            color: #cbd5e1;
-            font-size: 1.3rem;
+            color: #e2e8f0;
+            font-size: 1.35rem;
             cursor: pointer;
             padding: 4px;
         }
 
         .drawer-close-btn:hover {
-            color: #ffffff;
+            color: var(--accent-gold);
         }
 
         .drawer-menu {
             display: flex;
             flex-direction: column;
             overflow-y: auto;
-            padding: 10px 0;
+            padding: 8px 0;
         }
 
         .drawer-item {
             background: none;
             border: none;
-            color: #cbd5e1;
-            padding: 14px 20px;
-            font-size: 0.9rem;
+            color: #e2e8f0;
+            padding: 13px 20px;
+            font-size: 0.88rem;
             font-weight: 600;
             text-align: left;
             cursor: pointer;
             display: flex;
             align-items: center;
             gap: 12px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             transition: background 0.15s ease;
         }
 
-        .drawer-item:hover, .drawer-item.active {
+        .drawer-item:hover,
+        .drawer-item.active {
             background-color: var(--navy-light);
             color: #ffffff;
+            border-left: 3px solid var(--accent-gold);
         }
 
         /* MAIN CONTENT CONTAINER */
         main {
             width: 100%;
             max-width: 1200px;
-            margin: 32px auto;
+            margin: 28px auto;
             padding: 0 24px;
         }
 
@@ -780,13 +911,15 @@
             width: 100%;
             background-color: var(--bg-card);
             border: 1px solid var(--border-color);
+            border-top: 4px solid var(--navy-main);
             padding: 28px;
-            margin-bottom: 28px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            margin-bottom: 24px;
+            box-shadow: 0 2px 6px rgba(11, 34, 57, 0.05);
         }
 
         .card h2 {
-            font-size: 1.25rem;
+            font-size: 1.55rem;
+            text-transform: uppercase;
             margin-bottom: 18px;
             color: var(--navy-main);
             border-bottom: 2px solid var(--border-color);
@@ -795,6 +928,10 @@
             align-items: center;
             gap: 10px;
             font-weight: 700;
+        }
+
+        .card h2 i {
+            color: var(--navy-light);
         }
 
         .grid-2 {
@@ -812,24 +949,55 @@
         /* STATS BADGES */
         .stat-box {
             background-color: #ffffff;
-            padding: 20px;
+            padding: 22px 20px;
             text-align: center;
             border: 1px solid var(--border-color);
+            border-bottom: 4px solid var(--navy-main);
         }
 
         .stat-box h3 {
-            font-size: 2rem;
+            font-size: 2.2rem;
             color: var(--navy-main);
             margin-bottom: 4px;
-            font-weight: 700;
+            font-weight: 800;
         }
 
         .stat-box p {
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             color: var(--text-muted);
             text-transform: uppercase;
-            letter-spacing: 0.75px;
+            letter-spacing: 0.1em;
             font-weight: 700;
+        }
+
+        /* MISSION BANNER */
+        .mission-card {
+            background-color: var(--navy-dark);
+            border: 1px solid var(--navy-main);
+            border-top: 4px solid var(--accent-gold);
+            text-align: center;
+            padding: 28px 24px;
+        }
+
+        .mission-card h2 {
+            color: #ffffff;
+            border-bottom: none;
+            justify-content: center;
+            font-size: 1.9rem;
+            letter-spacing: 0.08em;
+            margin-bottom: 18px;
+            padding-bottom: 0;
+        }
+
+        .mission-quote {
+            background-color: #ffffff;
+            border-left: 4px solid var(--accent-gold);
+            padding: 18px 22px;
+            color: var(--navy-main);
+            font-weight: 600;
+            font-style: italic;
+            font-size: 1rem;
+            line-height: 1.6;
         }
 
         /* CHAIN OF COMMAND LAYOUT */
@@ -843,9 +1011,9 @@
 
         .coc-img-container {
             width: 100%;
-            height: 300px;
+            height: 290px;
             background-color: var(--navy-dark);
-            border-bottom: 1px solid var(--border-color);
+            border-bottom: 2px solid var(--navy-main);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -860,35 +1028,130 @@
         }
 
         .coc-info-box {
-            padding: 20px;
+            padding: 18px 20px;
             text-align: center;
             background-color: #ffffff;
         }
 
         .coc-info-box h3 {
-            font-size: 1.1rem;
+            font-size: 1.25rem;
             color: var(--navy-main);
             margin-bottom: 4px;
             font-weight: 700;
+            text-transform: uppercase;
         }
 
         .coc-info-box p.rank-title {
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             color: var(--accent-blue);
             font-weight: 700;
             margin-bottom: 8px;
             text-transform: uppercase;
+            letter-spacing: 0.05em;
         }
 
         .coc-info-box p.desc {
-            font-size: 0.82rem;
+            font-size: 0.85rem;
             color: var(--text-muted);
         }
 
-        /* GALLERY GRID */
+        /* GALLERY & ALBUMS */
+        .gallery-empty-state {
+            text-align: center;
+            padding: 44px 24px;
+            border: 2px dashed var(--navy-main);
+            background-color: #f8fafc;
+            color: var(--text-muted);
+        }
+
+        .gallery-empty-state i {
+            font-size: 2.5rem;
+            margin-bottom: 12px;
+            color: var(--navy-main);
+        }
+
+        .gallery-empty-state .empty-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--navy-main);
+        }
+
+        .gallery-empty-state .empty-sub {
+            font-size: 0.88rem;
+            margin-top: 6px;
+        }
+
+        .album-card {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-bottom: 3px solid var(--navy-main);
+            cursor: pointer;
+            transition: border-color 0.15s ease;
+        }
+
+        .album-card:hover {
+            border-color: var(--accent-blue);
+        }
+
+        .album-cover {
+            height: 165px;
+            background: var(--navy-dark);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .album-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .album-cover > i {
+            font-size: 3.2rem;
+            color: var(--accent-gold);
+        }
+
+        .album-count-badge {
+            position: absolute;
+            bottom: 8px;
+            right: 8px;
+            background: var(--navy-dark);
+            color: #ffffff;
+            border: 1px solid var(--accent-gold);
+            padding: 4px 8px;
+            font-size: 0.74rem;
+            font-weight: 700;
+        }
+
+        .album-body {
+            padding: 16px;
+        }
+
+        .album-body h3 {
+            color: var(--navy-main);
+            font-size: 1.15rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .album-body h3 i {
+            color: var(--accent-gold);
+        }
+
+        .album-body p {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
         .gallery-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
             gap: 14px;
         }
 
@@ -900,7 +1163,6 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            position: relative;
         }
 
         .gallery-item img {
@@ -911,7 +1173,7 @@
         }
 
         .gallery-item:hover img {
-            transform: scale(1.02);
+            transform: scale(1.03);
         }
 
         /* FALLBACK IMAGE BOX */
@@ -922,142 +1184,20 @@
             justify-content: center;
             width: 100%;
             height: 100%;
-            background: #e2e8f0;
-            color: var(--text-muted);
+            min-height: 120px;
+            background: #eef2f7;
+            color: var(--navy-main);
             font-size: 0.75rem;
+            font-weight: 700;
             text-align: center;
-            padding: 10px;
+            padding: 12px;
             gap: 6px;
         }
 
-        .img-fallback i {
-            font-size: 1.5rem;
-            color: #94a3b8;
-        }
-
-        /* FOOTER */
-        footer {
-            text-align: center;
-            padding: 28px;
-            color: #94a3b8;
-            font-size: 0.85rem;
-            border-top: 2px solid var(--border-color);
-            background-color: var(--navy-dark);
-            margin-top: 48px;
-        }
-
-        /* RESPONSIVE OVERHAUL (MOBILE SCREEN OVERWRITE <= 980px) */
-        @media screen and (max-width: 980px) {
-            body {
-                padding-bottom: 64px;
-            }
-
-            header.split-header {
-                display: none;
-            }
-
-            .mobile-top-bar {
-                display: flex;
-                position: sticky;
-                top: 0;
-                z-index: 9990;
-                background-color: var(--navy-dark);
-                border-bottom: 2px solid var(--navy-light);
-                padding: 12px 16px;
-                align-items: center;
-                justify-content: space-between;
-                box-shadow: 0 2px 4px rgba(0,0,0,0.15);
-            }
-
-            .mobile-brand {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-            }
-
-            .mobile-brand img {
-                width: 36px;
-                height: 36px;
-                object-fit: contain;
-            }
-
-            .mobile-brand-text h1 {
-                font-size: 1.05rem;
-                font-weight: 700;
-                color: #ffffff;
-                line-height: 1.1;
-            }
-
-            .mobile-brand-text p {
-                font-size: 0.72rem;
-                color: #94a3b8;
-            }
-
-            .mobile-bottom-bar {
-                display: flex;
-                position: fixed;
-                bottom: 0;
-                left: 0;
-                width: 100%;
-                height: 60px;
-                background-color: var(--navy-dark);
-                border-top: 2px solid var(--navy-light);
-                z-index: 9995;
-                justify-content: space-around;
-                align-items: center;
-            }
-
-            .bottom-action-item {
-                flex: 1;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                height: 100%;
-                background: none;
-                border: none;
-                color: #94a3b8;
-                font-size: 0.72rem;
-                font-weight: 600;
-                gap: 3px;
-                cursor: pointer;
-            }
-
-            .bottom-action-item i {
-                font-size: 1.1rem;
-            }
-
-            .bottom-action-item.active {
-                color: var(--accent-gold);
-                background-color: rgba(255, 255, 255, 0.05);
-            }
-
-            main {
-                margin: 16px auto;
-                padding: 0 12px;
-            }
-
-            .card {
-                padding: 18px;
-                margin-bottom: 18px;
-            }
-
-            .card h2 {
-                font-size: 1.1rem;
-                margin-bottom: 14px;
-            }
-
-            .grid-3 {
-                grid-template-columns: 1fr !important;
-            }
-
-            .grid-2 {
-                grid-template-columns: 1fr !important;
-            }
-
-            .events-grid {
-                grid-template-columns: 1fr !important;
-            }
+        .fallback-crest {
+            width: 44px;
+            height: 44px;
+            color: var(--navy-light);
         }
 
         /* TABLES */
@@ -1071,14 +1211,14 @@
         table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             min-width: 480px;
             background-color: #ffffff;
             border: 1px solid var(--border-color);
         }
 
         th, td {
-            padding: 14px;
+            padding: 13px 15px;
             text-align: left;
             border-bottom: 1px solid var(--border-color);
             border-right: 1px solid var(--border-color);
@@ -1091,10 +1231,11 @@
         th {
             background-color: var(--navy-main);
             color: #ffffff;
-            font-weight: 600;
-            font-size: 0.85rem;
+            font-family: 'Barlow Condensed', 'Oswald', sans-serif;
+            font-weight: 700;
+            font-size: 0.95rem;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.08em;
         }
 
         tr:hover {
@@ -1104,7 +1245,7 @@
         /* EVENTS CARDS GRID */
         .events-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
             gap: 20px;
             margin-top: 10px;
         }
@@ -1112,24 +1253,25 @@
         .event-card {
             background-color: #ffffff;
             border: 1px solid var(--border-color);
+            border-top: 3px solid var(--navy-light);
             padding: 20px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             gap: 16px;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.02);
             transition: border-color 0.15s ease;
         }
 
         .event-card:hover {
-            border-color: var(--accent-blue);
+            border-color: var(--navy-main);
         }
 
         .event-info h3 {
-            font-size: 1.05rem;
+            font-size: 1.25rem;
             color: var(--navy-main);
             margin-bottom: 6px;
             font-weight: 700;
+            text-transform: uppercase;
         }
 
         .event-date {
@@ -1152,7 +1294,7 @@
         }
 
         .event-desc {
-            font-size: 0.85rem;
+            font-size: 0.88rem;
             color: var(--text-muted);
         }
 
@@ -1165,17 +1307,176 @@
             color: #ffffff;
             padding: 10px 14px;
             font-size: 0.85rem;
-            font-weight: 600;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
             text-decoration: none;
             border: 1px solid var(--navy-main);
             transition: background-color 0.15s ease;
             cursor: pointer;
-            text-align: center;
             width: 100%;
         }
 
         .add-cal-btn:hover {
             background-color: var(--navy-light);
+        }
+
+        /* MODALS */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(7, 22, 40, 0.82);
+            z-index: 10050;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .modal-panel {
+            max-width: 900px;
+            margin: 32px auto;
+            background: #ffffff;
+            border: 2px solid var(--navy-main);
+            border-top: 5px solid var(--accent-gold);
+            padding: 26px;
+            position: relative;
+        }
+
+        .modal-panel.narrow {
+            max-width: 520px;
+            margin: 72px auto;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 12px;
+            right: 16px;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-muted);
+        }
+
+        .modal-close:hover {
+            color: var(--navy-main);
+        }
+
+        /* FOOTER */
+        footer {
+            text-align: center;
+            padding: 28px;
+            color: #cbd5e1;
+            font-size: 0.88rem;
+            border-top: 3px solid var(--accent-gold);
+            background-color: var(--navy-dark);
+            margin-top: 48px;
+        }
+
+        /* RESPONSIVE OVERHAUL (MOBILE <= 980px) */
+        @media screen and (max-width: 980px) {
+            body {
+                padding-bottom: 64px;
+            }
+
+            header.split-header {
+                display: none;
+            }
+
+            .mobile-top-bar {
+                display: flex;
+                position: sticky;
+                top: 0;
+                z-index: 9990;
+                background-color: var(--navy-dark);
+                border-bottom: 3px solid var(--accent-gold);
+                padding: 10px 14px;
+                align-items: center;
+                justify-content: space-between;
+            }
+
+            .mobile-brand {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .mobile-brand img {
+                width: 34px;
+                height: 34px;
+                object-fit: contain;
+            }
+
+            .mobile-brand-text h1 {
+                font-size: 1.1rem;
+                font-weight: 700;
+                color: #ffffff;
+                line-height: 1.05;
+            }
+
+            .mobile-brand-text p {
+                font-size: 0.72rem;
+                color: var(--accent-gold);
+                font-weight: 600;
+            }
+
+            .mobile-bottom-bar {
+                display: flex;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                width: 100%;
+                height: 60px;
+                background-color: var(--navy-dark);
+                border-top: 2px solid var(--accent-gold);
+                z-index: 9995;
+                justify-content: space-around;
+                align-items: center;
+            }
+
+            .bottom-action-item {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                height: 100%;
+                background: none;
+                border: none;
+                color: #94a3b8;
+                font-size: 0.72rem;
+                font-weight: 700;
+                gap: 3px;
+                cursor: pointer;
+            }
+
+            .bottom-action-item i {
+                font-size: 1.1rem;
+            }
+
+            .bottom-action-item.active {
+                color: var(--accent-gold);
+                background-color: rgba(255, 255, 255, 0.06);
+            }
+
+            main {
+                margin: 16px auto;
+                padding: 0 12px;
+            }
+
+            .card {
+                padding: 18px;
+                margin-bottom: 18px;
+            }
+
+            .grid-3,
+            .grid-2,
+            .events-grid {
+                grid-template-columns: 1fr !important;
+            }
         }
     </style>
 </head>
@@ -1184,14 +1485,14 @@
     <!-- MOBILE TOP BAR & DRAWER OVERLAY -->
     <div class="mobile-top-bar">
         <div class="mobile-brand">
-            <img src="bear (1).png" alt="Mesa Ridge Grizzly Logo" onerror="handleImgError(this, 'Mesa')">
-            <img src="Untitled design (18).png" alt="Navy JROTC Emblem" onerror="handleImgError(this, 'NJROTC')">
+            <img src="bear (1).png" alt="Mesa Ridge Grizzly Logo" onerror="handleImgError(this, 'bear (1).png')">
+            <img src="Untitled design (18).png" alt="Navy JROTC Emblem" onerror="handleImgError(this, 'Untitled design (18).png')">
             <div class="mobile-brand-text">
                 <h1>GRIZZLY COMPANY</h1>
                 <p>Mesa Ridge NJROTC</p>
             </div>
         </div>
-        <button class="drawer-close-btn" onclick="openDrawer()" style="color: #ffffff; font-size: 1.2rem;">
+        <button class="drawer-close-btn" onclick="openDrawer()" aria-label="Open Navigation Menu" style="color: #ffffff; font-size: 1.25rem;">
             <i class="fa-solid fa-bars"></i>
         </button>
     </div>
@@ -1201,7 +1502,7 @@
     <div class="mobile-drawer" id="mobileDrawer">
         <div class="drawer-header">
             <h3>UNIT NAVIGATION</h3>
-            <button class="drawer-close-btn" onclick="closeDrawer()">&times;</button>
+            <button class="drawer-close-btn" onclick="closeDrawer()" aria-label="Close Navigation Menu">&times;</button>
         </div>
         <div class="drawer-menu">
             <button class="drawer-item active" onclick="switchTabMobile('overview')"><i class="fa-solid fa-house"></i> Overview</button>
@@ -1211,6 +1512,8 @@
             <button class="drawer-item" onclick="switchTabMobile('coc')"><i class="fa-solid fa-sitemap"></i> Chain of Command</button>
             <button class="drawer-item" onclick="switchTabMobile('lowerstaff')"><i class="fa-solid fa-users-gear"></i> Lower Staff</button>
             <button class="drawer-item" onclick="switchTabMobile('teams')"><i class="fa-solid fa-users"></i> Teams</button>
+            <button class="drawer-item" onclick="switchTabMobile('uniforms')"><i class="fa-solid fa-shirt"></i> Uniforms &amp; Guides</button>
+            <button class="drawer-item" onclick="switchTabMobile('njrotc-rates-ranks')"><i class="fa-solid fa-award"></i> NJROTC Rates / Ranks</button>
             <button class="drawer-item" onclick="switchTabMobile('knowledge')"><i class="fa-solid fa-list-check"></i> Knowledge (General Orders)</button>
             <button class="drawer-item" onclick="switchTabMobile('cadet-ranks')"><i class="fa-solid fa-medal"></i> Cadet Rank Chart</button>
             <button class="drawer-item" onclick="switchTabMobile('usn-usmc-ranks')"><i class="fa-solid fa-anchor"></i> Navy &amp; Marines Ranks</button>
@@ -1219,7 +1522,6 @@
         </div>
     </div>
 
-    <!-- Mobile Bottom Action Bar -->
     <!-- CENTERED SPLIT-NAV HEADER (DESKTOP) -->
     <header class="split-header">
         <!-- LEFT NAV GROUP -->
@@ -1256,9 +1558,9 @@
         </div>
 
         <!-- CENTER LOGOS -->
-        <div class="header-center-logos" onclick="switchTab(event, 'overview')">
-            <img src="bear (1).png" alt="Mesa Ridge Grizzly Logo" onerror="handleImgError(this, 'Mesa')">
-            <img src="Untitled design (18).png" alt="Navy JROTC Emblem" onerror="handleImgError(this, 'NJROTC')">
+        <div class="header-center-logos" onclick="switchTab(event, 'overview')" title="Grizzly Company Home">
+            <img src="bear (1).png" alt="Mesa Ridge Grizzly Logo" onerror="handleImgError(this, 'bear (1).png')">
+            <img src="Untitled design (18).png" alt="Navy JROTC Emblem" onerror="handleImgError(this, 'Untitled design (18).png')">
         </div>
 
         <!-- RIGHT NAV GROUP -->
@@ -1319,17 +1621,17 @@
             </div>
 
             <!-- OUR MISSION SECTION -->
-            <div class="card" style="background-color: var(--navy-dark); border-color: var(--navy-light); text-align: center; padding: 28px 16px;">
-                <h2 style="color: var(--accent-gold); justify-content: center; border-bottom: none; font-size: 1.6rem; letter-spacing: 1px; margin-bottom: 20px;">OUR MISSION</h2>
+            <div class="card mission-card">
+                <h2>OUR MISSION</h2>
                 <div style="background-color: #e2e8f0; border: 1px solid var(--border-color); width: 100%; max-height: 400px; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-bottom: 20px;">
                     <img src="_DSC3205.jpg" alt="Grizzly Company Mission" style="width: 100%; height: 100%; object-fit: cover;" onerror="handleImgError(this, '_DSC3205.jpg')">
                 </div>
-                <div style="background-color: var(--navy-main); border: 1px solid var(--border-color); padding: 20px; color: var(--accent-gold); font-style: italic; font-size: 1rem; line-height: 1.5;">
+                <div class="mission-quote">
                     "To instill in each cadet an awareness of their responsibilities as United States citizens, to develop strong moral character, and to build skills for personal growth and leadership."
                 </div>
             </div>
 
-            <div class="grid-3" style="margin-bottom: 28px;">
+            <div class="grid-3" style="margin-bottom: 24px;">
                 <div class="stat-box">
                     <h3>100+</h3>
                     <p>Active Cadets</p>
@@ -1356,26 +1658,11 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr>
-                                    <td><strong>Monday</strong></td>
-                                    <td>Normal Clothes</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Tuesday</strong></td>
-                                    <td>Normal Clothes</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Wednesday</strong></td>
-                                    <td>PT Gear</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Thursday</strong></td>
-                                    <td>PT Gear</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Friday</strong></td>
-                                    <td>Uniform Inspection</td>
-                                </tr>
+                                <tr><td><strong>Monday</strong></td><td>Normal Clothes</td></tr>
+                                <tr><td><strong>Tuesday</strong></td><td>Normal Clothes</td></tr>
+                                <tr><td><strong>Wednesday</strong></td><td>PT Gear</td></tr>
+                                <tr><td><strong>Thursday</strong></td><td>PT Gear</td></tr>
+                                <tr><td><strong>Friday</strong></td><td>Uniform Inspection</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -1404,7 +1691,7 @@
                             <div class="event-location"><i class="fa-solid fa-location-dot"></i> Rooms 112/114</div>
                             <p class="event-desc">Mandatory uniform check and personnel briefing.</p>
                         </div>
-                        <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=Area+Manager%27s+Inspection+%28AMI%29+Prep&dates=20261118T143000/20261118T160000&details=Mandatory+uniform+check+and+personnel+briefing.&location=Rooms+112%2F114+Mesa+Ridge+High+School" target="_blank" class="add-cal-btn">
+                        <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=Area+Manager%27s+Inspection+%28AMI%29+Prep&dates=20261118T143000/20261118T160000&details=Mandatory+uniform+check+and+personnel+briefing.&location=Rooms+112%2F114+Mesa+Ridge+High+School" target="_blank" rel="noopener noreferrer" class="add-cal-btn">
                             <i class="fa-solid fa-calendar-plus"></i> Add to Calendar
                         </a>
                     </div>
@@ -1416,7 +1703,7 @@
                             <div class="event-location"><i class="fa-solid fa-location-dot"></i> NJROTC Building &amp; Drill Deck</div>
                             <p class="event-desc">Spring Inspection Event.</p>
                         </div>
-                        <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=Spring+Inspection&dates=20270515T080000/20270515T120000&details=Spring+Inspection+Event.&location=NJROTC+Building+%26+Drill+Deck" target="_blank" class="add-cal-btn">
+                        <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=Spring+Inspection&dates=20270515T080000/20270515T120000&details=Spring+Inspection+Event.&location=NJROTC+Building+%26+Drill+Deck" target="_blank" rel="noopener noreferrer" class="add-cal-btn">
                             <i class="fa-solid fa-calendar-plus"></i> Add to Calendar
                         </a>
                     </div>
@@ -1428,7 +1715,7 @@
                             <div class="event-location"><i class="fa-solid fa-location-dot"></i> School Auditorium</div>
                             <p class="event-desc">Annual Awards Ceremony.</p>
                         </div>
-                        <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=Awards+Ceremony&dates=20270522T180000/20270522T200000&details=Annual+Awards+Ceremony.&location=School+Auditorium" target="_blank" class="add-cal-btn">
+                        <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=Awards+Ceremony&dates=20270522T180000/20270522T200000&details=Annual+Awards+Ceremony.&location=School+Auditorium" target="_blank" rel="noopener noreferrer" class="add-cal-btn">
                             <i class="fa-solid fa-calendar-plus"></i> Add to Calendar
                         </a>
                     </div>
@@ -1440,7 +1727,7 @@
                             <div class="event-location"><i class="fa-solid fa-location-dot"></i> Memorial Park Pavilion</div>
                             <p class="event-desc">End of Year Picnic.</p>
                         </div>
-                        <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=End+of+Year+Picnic&dates=20270605T110000/20270605T140000&details=End+of+Year+Picnic.&location=Memorial+Park+Pavilion" target="_blank" class="add-cal-btn">
+                        <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=End+of+Year+Picnic&dates=20270605T110000/20270605T140000&details=End+of+Year+Picnic.&location=Memorial+Park+Pavilion" target="_blank" rel="noopener noreferrer" class="add-cal-btn">
                             <i class="fa-solid fa-calendar-plus"></i> Add to Calendar
                         </a>
                     </div>
@@ -1452,32 +1739,32 @@
         <div id="donations" class="tab-content">
             <div class="card">
                 <h2><i class="fa-solid fa-hand-holding-dollar"></i> Support Grizzly Company Cadets</h2>
-                <p style="margin-bottom: 20px;">Your contributions directly empower our cadet corps by helping fund vital unit activities, competition travel, specialized gear, social traditions, and leadership opportunities that make NJROTC an unforgettable experience!</p>
-                
+                <p style="margin-bottom: 20px;">Your contributions directly empower our cadet corps by helping fund vital unit activities, competition travel, specialized gear, social traditions, and leadership opportunities that make NJROTC an unforgettable experience.</p>
+
                 <div class="grid-2" style="margin-bottom: 28px;">
-                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color);">
-                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700;"><i class="fa-solid fa-champagne-glasses" style="color: var(--accent-gold);"></i> Military Ball &amp; Social Events</h3>
+                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color); border-left: 3px solid var(--navy-main);">
+                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700; text-transform: uppercase;"><i class="fa-solid fa-champagne-glasses" style="color: var(--accent-blue);"></i> Military Ball &amp; Social Events</h3>
                         <p style="font-size: 0.9rem; color: var(--text-muted);">Helps offset ticket costs for our annual formal Military Ball, dining-ins, picnics, and cadet recognition ceremonies so every cadet can attend.</p>
                     </div>
-                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color);">
-                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700;"><i class="fa-solid fa-trophy" style="color: var(--accent-gold);"></i> Team Competitions &amp; Travel</h3>
+                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color); border-left: 3px solid var(--navy-main);">
+                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700; text-transform: uppercase;"><i class="fa-solid fa-trophy" style="color: var(--accent-blue);"></i> Team Competitions &amp; Travel</h3>
                         <p style="font-size: 0.9rem; color: var(--text-muted);">Funds transportation, lodging, and registration fees for our Drill, Raiders, Color Guard, Academic, and Marksmanship competition teams.</p>
                     </div>
-                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color);">
-                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700;"><i class="fa-solid fa-shirt" style="color: var(--accent-gold);"></i> Uniforms &amp; Equipment Maintenance</h3>
+                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color); border-left: 3px solid var(--navy-main);">
+                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700; text-transform: uppercase;"><i class="fa-solid fa-shirt" style="color: var(--accent-blue);"></i> Uniforms &amp; Equipment Maintenance</h3>
                         <p style="font-size: 0.9rem; color: var(--text-muted);">Assists in purchasing replacement uniform parts, drill rifles, color guard gear, marksmanship supplies, and unit PT gear.</p>
                     </div>
-                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color);">
-                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700;"><i class="fa-solid fa-graduation-cap" style="color: var(--accent-gold);"></i> Leadership &amp; Orientation Camps</h3>
+                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color); border-left: 3px solid var(--navy-main);">
+                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700; text-transform: uppercase;"><i class="fa-solid fa-graduation-cap" style="color: var(--accent-blue);"></i> Leadership &amp; Orientation Camps</h3>
                         <p style="font-size: 0.9rem; color: var(--text-muted);">Provides scholarships for cadets attending summer Leadership Academy (LA), Basic Leadership Training (BLT), and STEM camps.</p>
                     </div>
                 </div>
 
                 <!-- Step-by-Step Payment Instructions Card -->
-                <div style="background-color: var(--navy-dark); border: 1px solid var(--navy-light); padding: 24px; color: #ffffff; margin-bottom: 28px;">
-                    <h3 style="color: var(--accent-gold); font-size: 1.2rem; margin-bottom: 12px; font-weight: 700;"><i class="fa-solid fa-circle-info"></i> How to Pay Fees or Make a Donation</h3>
+                <div style="background-color: var(--navy-dark); border: 1px solid var(--navy-main); border-top: 4px solid var(--accent-gold); padding: 24px; color: #ffffff;">
+                    <h3 style="color: var(--accent-gold); font-size: 1.35rem; margin-bottom: 12px; font-weight: 700; text-transform: uppercase;"><i class="fa-solid fa-circle-info"></i> How to Pay Fees or Make a Donation</h3>
                     <p style="font-size: 0.9rem; color: #e2e8f0; margin-bottom: 20px;">Please follow the guide below when using the Widefield School District RevTrak payment portal:</p>
-                    
+
                     <div style="width: 100%; border: 1px solid var(--border-color); overflow: hidden; background: #ffffff; margin-bottom: 20px;">
                         <img src="Donation Tutorial (1).png" alt="RevTrak Donation Tutorial Guide" style="width: 100%; height: auto; display: block;" onerror="handleImgError(this, 'Donation Tutorial (1).png')">
                     </div>
@@ -1490,7 +1777,7 @@
                     </div>
 
                     <div style="margin-top: 24px; text-align: center;">
-                        <a href="https://widefield.revtrak.net/high-school-payments/Mesa-Ridge-High-School-Fees/MRHS-ROTC/#/v/MRHS-ROTC-Fees" target="_blank" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; background-color: var(--accent-gold); color: var(--navy-dark); padding: 14px 28px; font-weight: 700; text-decoration: none; font-size: 1rem;">
+                        <a href="https://widefield.revtrak.net/high-school-payments/Mesa-Ridge-High-School-Fees/MRHS-ROTC/#/v/MRHS-ROTC-Fees" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; background-color: var(--accent-gold); color: var(--navy-dark); padding: 14px 28px; font-weight: 800; text-transform: uppercase; text-decoration: none; font-size: 0.95rem;">
                             <i class="fa-solid fa-arrow-up-right-from-square"></i> Open RevTrak Payment Portal
                         </a>
                     </div>
@@ -1504,20 +1791,20 @@
                 <h2><i class="fa-solid fa-book-open"></i> Naval Science Curriculum</h2>
                 <p style="margin-bottom: 16px; color: var(--text-muted);">The NJROTC curriculum is structured to build progressive leadership, nautical science expertise, and civic responsibility across four academic years:</p>
                 <div class="grid-2" style="margin-bottom: 28px;">
-                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color);">
-                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700;">Naval Science 1: Introduction</h3>
+                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color); border-top: 3px solid var(--navy-main);">
+                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700; text-transform: uppercase;">Naval Science 1: Introduction</h3>
                         <p style="font-size: 0.9rem; color: var(--text-muted);">Focuses on introduction to the naval service, military law, basic citizenship, leadership foundations, and wellness/fitness conditioning.</p>
                     </div>
-                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color);">
-                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700;">Naval Science 2: Maritime History</h3>
+                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color); border-top: 3px solid var(--navy-main);">
+                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700; text-transform: uppercase;">Naval Science 2: Maritime History</h3>
                         <p style="font-size: 0.9rem; color: var(--text-muted);">Covers maritime history, naval heritage, leadership theory, communication skills, and introduction to navigation and seamanship.</p>
                     </div>
-                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color);">
-                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700;">Naval Science 3: Leadership &amp; Strategies</h3>
+                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color); border-top: 3px solid var(--navy-main);">
+                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700; text-transform: uppercase;">Naval Science 3: Leadership &amp; Strategies</h3>
                         <p style="font-size: 0.9rem; color: var(--text-muted);">Emphasizes advanced naval leadership, naval operations, meteorology, astronomy, physics, and practical command responsibility.</p>
                     </div>
-                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color);">
-                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700;">Naval Science 4: Senior Management</h3>
+                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color); border-top: 3px solid var(--navy-main);">
+                        <h3 style="color: var(--navy-main); margin-bottom: 8px; font-weight: 700; text-transform: uppercase;">Naval Science 4: Senior Management</h3>
                         <p style="font-size: 0.9rem; color: var(--text-muted);">Practical application of cadet corps management, mentorship, financial responsibility, and advanced ethics.</p>
                     </div>
                 </div>
@@ -1532,30 +1819,12 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td><strong>Uniforms</strong></td>
-                                <td>25%</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Knowledge</strong></td>
-                                <td>25%</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Fitness</strong></td>
-                                <td>20%</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Drill</strong></td>
-                                <td>15%</td>
-                            </tr>
-                            <tr>
-                                <td><strong>PQS</strong></td>
-                                <td>15%</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Semester Exam</strong></td>
-                                <td>10% of overall</td>
-                            </tr>
+                            <tr><td><strong>Uniforms</strong></td><td>25%</td></tr>
+                            <tr><td><strong>Knowledge</strong></td><td>25%</td></tr>
+                            <tr><td><strong>Fitness</strong></td><td>20%</td></tr>
+                            <tr><td><strong>Drill</strong></td><td>15%</td></tr>
+                            <tr><td><strong>PQS</strong></td><td>15%</td></tr>
+                            <tr><td><strong>Semester Exam</strong></td><td>10% of overall</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1571,62 +1840,62 @@
                 </p>
 
                 <!-- RIBBON RACK CHECKER TOOL CARD -->
-                <div style="background-color: var(--navy-dark); border: 1px solid var(--navy-light); padding: 20px 24px; margin-bottom: 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
+                <div style="background-color: var(--navy-dark); border: 1px solid var(--navy-main); border-left: 4px solid var(--accent-gold); padding: 20px 24px; margin-bottom: 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
                     <div>
-                        <h3 style="color: var(--accent-gold); font-size: 1.1rem; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
+                        <h3 style="color: var(--accent-gold); font-size: 1.2rem; font-weight: 700; text-transform: uppercase; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
                             <i class="fa-solid fa-ribbon"></i> NJROTC Ribbon Rack Checker
                         </h3>
                         <p style="color: #e2e8f0; font-size: 0.9rem;">
                             Verify the exact order of precedence, row arrangement, and star attachments for your ribbon rack prior to inspection.
                         </p>
                     </div>
-                    <a href="http://kepler.pratt.duke.edu/NJROTC/NJROTC.html" target="_blank" rel="noopener noreferrer" style="background-color: var(--accent-gold); color: var(--navy-dark); padding: 12px 20px; font-weight: 700; text-decoration: none; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;">
+                    <a href="http://kepler.pratt.duke.edu/NJROTC/NJROTC.html" target="_blank" rel="noopener noreferrer" style="background-color: var(--accent-gold); color: var(--navy-dark); padding: 12px 20px; font-weight: 800; text-transform: uppercase; text-decoration: none; font-size: 0.88rem; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;">
                         <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Ribbon Rack Checker
                     </a>
                 </div>
 
                 <!-- NAVY SERVICE UNIFORM (NSU) SECTION -->
-                <h3 style="color: var(--navy-main); font-size: 1.15rem; font-weight: 700; border-bottom: 2px solid var(--navy-light); padding-bottom: 8px; margin-bottom: 18px;">
+                <h3 style="color: var(--navy-main); font-size: 1.25rem; font-weight: 700; text-transform: uppercase; border-bottom: 2px solid var(--navy-main); padding-bottom: 8px; margin-bottom: 18px;">
                     <i class="fa-solid fa-user-tie"></i> Navy Service Uniform (NSU) Regulations
                 </h3>
 
-                <div class="grid-2" style="margin-bottom: 36px;">
+                <div class="grid-2" style="margin-bottom: 32px;">
                     <div style="background: #ffffff; border: 1px solid var(--border-color); padding: 16px;">
-                        <h4 style="color: var(--navy-main); font-weight: 700; margin-bottom: 10px;">Male NSU Layout &amp; Measurements</h4>
+                        <h4 style="color: var(--navy-main); font-weight: 700; text-transform: uppercase; margin-bottom: 10px;">Male NSU Layout &amp; Measurements</h4>
                         <div style="width: 100%; overflow: hidden; border: 1px solid var(--border-color); background: #f8fafc; margin-bottom: 12px;">
                             <img src="nsu_male_regs.png" alt="Male NSU Regulations Diagram" style="width: 100%; height: auto; display: block;" onerror="handleImgError(this, 'nsu_male_regs.png')">
                         </div>
                         <p style="font-size: 0.85rem; color: var(--text-muted);">
-                            <strong>Collar Devices:</strong> Center rank/rate or JROTC insignia $1\ 7/8\text{ inches}$ from the collar point, bisecting the angle. <strong>Name Tag:</strong> Centered horizontally on the right pocket, $1/4\text{ inch}$ above the pocket seam. <strong>Ribbons:</strong> Centered horizontally on the left pocket, $1/4\text{ inch}$ above the pocket seam.
+                            <strong>Collar Devices:</strong> Center rank/rate or JROTC insignia 1 7/8 inches from the collar point, bisecting the angle. <strong>Name Tag:</strong> Centered horizontally on the right pocket, 1/4 inch above the pocket seam. <strong>Ribbons:</strong> Centered horizontally on the left pocket, 1/4 inch above the pocket seam.
                         </p>
                     </div>
 
                     <div style="background: #ffffff; border: 1px solid var(--border-color); padding: 16px;">
-                        <h4 style="color: var(--navy-main); font-weight: 700; margin-bottom: 10px;">Female NSU Layout &amp; Measurements</h4>
+                        <h4 style="color: var(--navy-main); font-weight: 700; text-transform: uppercase; margin-bottom: 10px;">Female NSU Layout &amp; Measurements</h4>
                         <div style="width: 100%; overflow: hidden; border: 1px solid var(--border-color); background: #f8fafc; margin-bottom: 12px;">
                             <img src="nsu_female_regs.png" alt="Female NSU Regulations Diagram" style="width: 100%; height: auto; display: block;" onerror="handleImgError(this, 'nsu_female_regs.png')">
                         </div>
                         <p style="font-size: 0.85rem; color: var(--text-muted);">
-                            <strong>Name Tag:</strong> Top aligned with the top button, centered on the seam. <strong>Ribbons:</strong> Up to 3 rows aligned with the top button centered on the seam. <strong>Collar Insignia:</strong> Centered $1\ 7/8\text{ inches}$ from the collar point.
+                            <strong>Name Tag:</strong> Top aligned with the top button, centered on the seam. <strong>Ribbons:</strong> Up to 3 rows aligned with the top button centered on the seam. <strong>Collar Insignia:</strong> Centered 1 7/8 inches from the collar point.
                         </p>
                     </div>
                 </div>
 
                 <!-- FULL UNIFORM PLACEMENT OVERVIEWS -->
-                <h3 style="color: var(--navy-main); font-size: 1.15rem; font-weight: 700; border-bottom: 2px solid var(--navy-light); padding-bottom: 8px; margin-bottom: 18px;">
+                <h3 style="color: var(--navy-main); font-size: 1.25rem; font-weight: 700; text-transform: uppercase; border-bottom: 2px solid var(--navy-main); padding-bottom: 8px; margin-bottom: 18px;">
                     <i class="fa-solid fa-person"></i> Full Uniform Standards &amp; Overviews
                 </h3>
 
                 <div class="grid-2">
                     <div style="background: #ffffff; border: 1px solid var(--border-color); padding: 16px;">
-                        <h4 style="color: var(--navy-main); font-weight: 700; margin-bottom: 10px;">Male Service Uniform Overview</h4>
+                        <h4 style="color: var(--navy-main); font-weight: 700; text-transform: uppercase; margin-bottom: 10px;">Male Service Uniform Overview</h4>
                         <div style="width: 100%; overflow: hidden; border: 1px solid var(--border-color); background: #f8fafc;">
                             <img src="nus_male_regs2.jpg" alt="Male Service Uniform Overview" style="width: 100%; height: auto; display: block;" onerror="handleImgError(this, 'nus_male_regs2.jpg')">
                         </div>
                     </div>
 
                     <div style="background: #ffffff; border: 1px solid var(--border-color); padding: 16px;">
-                        <h4 style="color: var(--navy-main); font-weight: 700; margin-bottom: 10px;">Female Service Uniform Overview</h4>
+                        <h4 style="color: var(--navy-main); font-weight: 700; text-transform: uppercase; margin-bottom: 10px;">Female Service Uniform Overview</h4>
                         <div style="width: 100%; overflow: hidden; border: 1px solid var(--border-color); background: #f8fafc;">
                             <img src="nsu_female_regs2.jpg" alt="Female Service Uniform Overview" style="width: 100%; height: auto; display: block;" onerror="handleImgError(this, 'nsu_female_regs2.jpg')">
                         </div>
@@ -1645,14 +1914,14 @@
 
                 <div style="display: flex; flex-direction: column; gap: 28px;">
                     <div style="background: #ffffff; border: 1px solid var(--border-color); padding: 16px;">
-                        <h3 style="color: var(--navy-main); font-weight: 700; margin-bottom: 12px;">Cadet Officer Rank Insignia</h3>
+                        <h3 style="color: var(--navy-main); font-weight: 700; text-transform: uppercase; margin-bottom: 12px;">Cadet Officer Rank Insignia</h3>
                         <div style="width: 100%; overflow: hidden; border: 1px solid var(--border-color); background: #f8fafc;">
                             <img src="cadet_officer.png" alt="Cadet Officer Insignia Chart" style="width: 100%; height: auto; display: block;" onerror="handleImgError(this, 'cadet_officer.png')">
                         </div>
                     </div>
 
                     <div style="background: #ffffff; border: 1px solid var(--border-color); padding: 16px;">
-                        <h3 style="color: var(--navy-main); font-weight: 700; margin-bottom: 12px;">Cadet Enlisted Rate Insignia</h3>
+                        <h3 style="color: var(--navy-main); font-weight: 700; text-transform: uppercase; margin-bottom: 12px;">Cadet Enlisted Rate Insignia</h3>
                         <div style="width: 100%; overflow: hidden; border: 1px solid var(--border-color); background: #f8fafc;">
                             <img src="cadet_enlisted.jpg" alt="Cadet Enlisted Insignia Chart" style="width: 100%; height: auto; display: block;" onerror="handleImgError(this, 'cadet_enlisted.jpg')">
                         </div>
@@ -1665,34 +1934,44 @@
         <div id="coc" class="tab-content">
             <div class="card">
                 <h2><i class="fa-solid fa-sitemap"></i> Grizzly Company Leadership Roster</h2>
-                
+
                 <!-- INSTRUCTORS SECTION -->
                 <div class="grid-2" style="margin-bottom: 28px;">
-                    <div class="coc-item-wrapper" style="background-color: var(--navy-main); border-color: var(--navy-light);">
+                    <div class="coc-item-wrapper" style="background-color: var(--navy-main); border-color: var(--navy-dark);">
                         <div class="coc-img-container" style="background-color: var(--navy-dark);">
-                            <div class="img-fallback" style="background: var(--navy-dark); color: #94a3b8;">
-                                <i class="fa-solid fa-image"></i>
-                                <span>N/A</span>
+                            <div class="img-fallback" style="background: var(--navy-dark); color: #cbd5e1;">
+                                <svg viewBox="0 0 96 96" class="fallback-crest" style="color: var(--accent-gold);" aria-hidden="true">
+                                    <polygon points="48,6 86,22 86,56 48,90 10,56 10,22" fill="none" stroke="currentColor" stroke-width="3" />
+                                    <line x1="48" y1="22" x2="48" y2="70" stroke="currentColor" stroke-width="3" />
+                                    <line x1="34" y1="32" x2="62" y2="32" stroke="currentColor" stroke-width="3" />
+                                    <polyline points="26,52 48,72 70,52" fill="none" stroke="currentColor" stroke-width="3" />
+                                </svg>
+                                <span>SNSI FILE</span>
                             </div>
                         </div>
                         <div class="coc-info-box" style="background-color: var(--navy-main);">
                             <h3 style="color: #ffffff;">LCDR Tidwell</h3>
                             <p class="rank-title" style="color: var(--accent-gold);">Senior Naval Science Instructor (SNSI)</p>
-                            <p class="desc" style="color: #e2e8f0;">Not Assessed - TBA (You'll get it when we have it)</p>
+                            <p class="desc" style="color: #e2e8f0;">Not Assessed - TBA</p>
                         </div>
                     </div>
 
-                    <div class="coc-item-wrapper" style="background-color: var(--navy-main); border-color: var(--navy-light);">
+                    <div class="coc-item-wrapper" style="background-color: var(--navy-main); border-color: var(--navy-dark);">
                         <div class="coc-img-container" style="background-color: var(--navy-dark);">
-                            <div class="img-fallback" style="background: var(--navy-dark); color: #94a3b8;">
-                                <i class="fa-solid fa-image"></i>
-                                <span>N/A</span>
+                            <div class="img-fallback" style="background: var(--navy-dark); color: #cbd5e1;">
+                                <svg viewBox="0 0 96 96" class="fallback-crest" style="color: var(--accent-gold);" aria-hidden="true">
+                                    <polygon points="48,6 86,22 86,56 48,90 10,56 10,22" fill="none" stroke="currentColor" stroke-width="3" />
+                                    <line x1="48" y1="22" x2="48" y2="70" stroke="currentColor" stroke-width="3" />
+                                    <line x1="34" y1="32" x2="62" y2="32" stroke="currentColor" stroke-width="3" />
+                                    <polyline points="26,52 48,72 70,52" fill="none" stroke="currentColor" stroke-width="3" />
+                                </svg>
+                                <span>NSI FILE</span>
                             </div>
                         </div>
                         <div class="coc-info-box" style="background-color: var(--navy-main);">
                             <h3 style="color: #ffffff;">SCPO Pearson</h3>
                             <p class="rank-title" style="color: var(--accent-gold);">Naval Science Instructor (NSI)</p>
-                            <p class="desc" style="color: #e2e8f0;">Not Assessed - TBA (You'll get it when we have it)</p>
+                            <p class="desc" style="color: #e2e8f0;">Not Assessed - TBA</p>
                         </div>
                     </div>
                 </div>
@@ -1700,7 +1979,7 @@
                 <div class="grid-3">
                     <div class="coc-item-wrapper">
                         <div class="coc-img-container">
-                            <img src="CO.png" alt="Company Commander" onerror="this.onerror=null; this.src='CO.PNG';">
+                            <img src="CO.png" data-upper-src="CO.PNG" alt="Company Commander" onerror="handleCocImgError(this, 'Company Commander', 'CO.png')">
                         </div>
                         <div class="coc-info-box">
                             <h3>c/ LCDR Tristan Biber</h3>
@@ -1710,7 +1989,7 @@
                     </div>
                     <div class="coc-item-wrapper">
                         <div class="coc-img-container">
-                            <img src="XO.png" alt="Executive Officer" onerror="this.onerror=null; this.src='XO.PNG';">
+                            <img src="XO.png" data-upper-src="XO.PNG" alt="Executive Officer" onerror="handleCocImgError(this, 'Executive Officer', 'XO.png')">
                         </div>
                         <div class="coc-info-box">
                             <h3>c/ Lt. Ontivaros</h3>
@@ -1720,7 +1999,7 @@
                     </div>
                     <div class="coc-item-wrapper">
                         <div class="coc-img-container">
-                            <img src="OPS.png" alt="Operations Officer" onerror="this.onerror=null; this.src='OPS.PNG';">
+                            <img src="OPS.png" data-upper-src="OPS.PNG" alt="Operations Officer" onerror="handleCocImgError(this, 'Operations Officer', 'OPS.png')">
                         </div>
                         <div class="coc-info-box">
                             <h3>c/ LTJG Jordan Amposen-Johnson</h3>
@@ -1730,7 +2009,7 @@
                     </div>
                     <div class="coc-item-wrapper">
                         <div class="coc-img-container">
-                            <img src="ADMIN.png" alt="Admin Officer" onerror="this.onerror=null; this.src='ADMIN.PNG';">
+                            <img src="ADMIN.png" data-upper-src="ADMIN.PNG" alt="Admin Officer" onerror="handleCocImgError(this, 'Admin Officer', 'ADMIN.png')">
                         </div>
                         <div class="coc-info-box">
                             <h3>c/ Ensign Bailey</h3>
@@ -1740,7 +2019,7 @@
                     </div>
                     <div class="coc-item-wrapper">
                         <div class="coc-img-container">
-                            <img src="SUPPO.png" alt="Supply Officer" onerror="this.onerror=null; this.src='SUPPO.PNG';">
+                            <img src="SUPPO.png" data-upper-src="SUPPO.PNG" alt="Supply Officer" onerror="handleCocImgError(this, 'Supply Officer', 'SUPPO.png')">
                         </div>
                         <div class="coc-info-box">
                             <h3>c/ Ensign Ward</h3>
@@ -1750,7 +2029,7 @@
                     </div>
                     <div class="coc-item-wrapper">
                         <div class="coc-img-container">
-                            <img src="CMC.png" alt="Senior Enlisted Leader" onerror="this.onerror=null; this.src='CMC.PNG';">
+                            <img src="CMC.png" data-upper-src="CMC.PNG" alt="Senior Enlisted Leader" onerror="handleCocImgError(this, 'Senior Enlisted Leader', 'CMC.png')">
                         </div>
                         <div class="coc-info-box">
                             <h3>c/ SCPO Sofia Childers</h3>
@@ -1781,7 +2060,7 @@
                     </div>
                     <div class="coc-item-wrapper">
                         <div class="coc-info-box" style="padding: 24px 16px;">
-                            <h3>Public Affairs Officer (2)</h3>
+                            <h3>Public Affairs Officer (1)</h3>
                             <p class="rank-title" style="color: var(--tba-red); margin-top: 8px;">T.B.A. - Not Assessed</p>
                         </div>
                     </div>
@@ -1830,20 +2109,20 @@
             <div class="card">
                 <h2><i class="fa-solid fa-users-rectangle"></i> Competitive &amp; Specialized Teams</h2>
                 <div class="grid-2">
-                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color);">
-                        <h3 style="color: var(--navy-main); margin-bottom: 6px; font-weight: 700;"><i class="fa-solid fa-person-running"></i> Raiders Team</h3>
+                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color); border-left: 3px solid var(--navy-main);">
+                        <h3 style="color: var(--navy-main); margin-bottom: 6px; font-weight: 700; text-transform: uppercase;"><i class="fa-solid fa-person-running"></i> Raiders Team</h3>
                         <p style="font-size: 0.9rem; color: var(--text-muted);">High-endurance physical conditioning team focusing on obstacle courses, rope bridges, ruck marches, and strength competitions.</p>
                     </div>
-                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color);">
-                        <h3 style="color: var(--navy-main); margin-bottom: 6px; font-weight: 700;"><i class="fa-solid fa-flag"></i> Color Guard</h3>
+                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color); border-left: 3px solid var(--navy-main);">
+                        <h3 style="color: var(--navy-main); margin-bottom: 6px; font-weight: 700; text-transform: uppercase;"><i class="fa-solid fa-flag"></i> Color Guard</h3>
                         <p style="font-size: 0.9rem; color: var(--text-muted);">Precision presentation of the American and Navy flags at school athletic events, community ceremonies, and official functions.</p>
                     </div>
-                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color);">
-                        <h3 style="color: var(--navy-main); margin-bottom: 6px; font-weight: 700;"><i class="fa-solid fa-medal"></i> Drill Team</h3>
+                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color); border-left: 3px solid var(--navy-main);">
+                        <h3 style="color: var(--navy-main); margin-bottom: 6px; font-weight: 700; text-transform: uppercase;"><i class="fa-solid fa-medal"></i> Drill Team</h3>
                         <p style="font-size: 0.9rem; color: var(--text-muted);">Exhibition and regulation armed and unarmed drill squads showcasing synchronized movements and military bearing.</p>
                     </div>
-                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color);">
-                        <h3 style="color: var(--navy-main); margin-bottom: 6px; font-weight: 700;"><i class="fa-solid fa-bullseye"></i> Marksmanship Team</h3>
+                    <div style="background: #ffffff; padding: 20px; border: 1px solid var(--border-color); border-left: 3px solid var(--navy-main);">
+                        <h3 style="color: var(--navy-main); margin-bottom: 6px; font-weight: 700; text-transform: uppercase;"><i class="fa-solid fa-bullseye"></i> Marksmanship Team</h3>
                         <p style="font-size: 0.9rem; color: var(--text-muted);">Air rifle safety, precision marksmanship training, and postal rifle competitions governed by strict safety standards.</p>
                     </div>
                 </div>
@@ -1864,50 +2143,17 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td><strong>1</strong></td>
-                                <td>To take charge of this post and all government property in view.</td>
-                            </tr>
-                            <tr>
-                                <td><strong>2</strong></td>
-                                <td>To walk my post in a military manner, keeping always on the alert and observing everything that takes place within sight or hearing.</td>
-                            </tr>
-                            <tr>
-                                <td><strong>3</strong></td>
-                                <td>To report all violations of orders I am instructed to enforce.</td>
-                            </tr>
-                            <tr>
-                                <td><strong>4</strong></td>
-                                <td>To repeat all calls from posts more distant from the guardhouse than my own.</td>
-                            </tr>
-                            <tr>
-                                <td><strong>5</strong></td>
-                                <td>To quit my post only when properly relieved.</td>
-                            </tr>
-                            <tr>
-                                <td><strong>6</strong></td>
-                                <td>To receive, obey, and pass on to the sentry who relieves me, all orders from the Commanding Officer, Command Duty Officer, Officer of the Deck, and all officers and petty officers of the watch only.</td>
-                            </tr>
-                            <tr>
-                                <td><strong>7</strong></td>
-                                <td>To talk to no one except in the line of duty.</td>
-                            </tr>
-                            <tr>
-                                <td><strong>8</strong></td>
-                                <td>To give the alarm in case of fire or disorder.</td>
-                            </tr>
-                            <tr>
-                                <td><strong>9</strong></td>
-                                <td>To call the Officer of the Deck in any case not covered by instructions.</td>
-                            </tr>
-                            <tr>
-                                <td><strong>10</strong></td>
-                                <td>To salute all officers and all colors and standards not cased.</td>
-                            </tr>
-                            <tr>
-                                <td><strong>11</strong></td>
-                                <td>To be especially watchful at night and, during the time for challenging, to challenge all persons on or near my post, and to allow no one to pass without proper authority.</td>
-                            </tr>
+                            <tr><td><strong>1</strong></td><td>To take charge of this post and all government property in view.</td></tr>
+                            <tr><td><strong>2</strong></td><td>To walk my post in a military manner, keeping always on the alert and observing everything that takes place within sight or hearing.</td></tr>
+                            <tr><td><strong>3</strong></td><td>To report all violations of orders I am instructed to enforce.</td></tr>
+                            <tr><td><strong>4</strong></td><td>To repeat all calls from posts more distant from the guardhouse than my own.</td></tr>
+                            <tr><td><strong>5</strong></td><td>To quit my post only when properly relieved.</td></tr>
+                            <tr><td><strong>6</strong></td><td>To receive, obey, and pass on to the sentry who relieves me, all orders from the Commanding Officer, Command Duty Officer, Officer of the Deck, and all officers and petty officers of the watch only.</td></tr>
+                            <tr><td><strong>7</strong></td><td>To talk to no one except in the line of duty.</td></tr>
+                            <tr><td><strong>8</strong></td><td>To give the alarm in case of fire or disorder.</td></tr>
+                            <tr><td><strong>9</strong></td><td>To call the Officer of the Deck in any case not covered by instructions.</td></tr>
+                            <tr><td><strong>10</strong></td><td>To salute all officers and all colors and standards not cased.</td></tr>
+                            <tr><td><strong>11</strong></td><td>To be especially watchful at night and, during the time for challenging, to challenge all persons on or near my post, and to allow no one to pass without proper authority.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1930,96 +2176,21 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td><strong>Cadet Seaman Recruit</strong></td>
-                                <td>c/SR</td>
-                                <td>E-1</td>
-                                <td>No Insignia</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Seaman Apprentice</strong></td>
-                                <td>c/SA</td>
-                                <td>E-2</td>
-                                <td>2 Diagonal Silver Stripes</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Seaman</strong></td>
-                                <td>c/SN</td>
-                                <td>E-3</td>
-                                <td>3 Diagonal Silver Stripes</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Petty Officer Third Class</strong></td>
-                                <td>c/PO3</td>
-                                <td>E-4</td>
-                                <td>Silver eagle perched on 1 silver chevron</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Petty Officer Second Class</strong></td>
-                                <td>c/PO2</td>
-                                <td>E-5</td>
-                                <td>Silver eagle perched on 2 silver chevrons</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Petty Officer First Class</strong></td>
-                                <td>c/PO1</td>
-                                <td>E-6</td>
-                                <td>Silver eagle perched on 3 silver chevrons</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Chief Petty Officer</strong></td>
-                                <td>c/CPO</td>
-                                <td>E-7</td>
-                                <td>Gold eagle over gold fouled anchor</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Senior Chief Petty Officer</strong></td>
-                                <td>c/SCPO</td>
-                                <td>E-8</td>
-                                <td>Gold eagle over gold fouled anchor with 1 silver star above</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Master Chief Petty Officer</strong></td>
-                                <td>c/MCPO</td>
-                                <td>E-9</td>
-                                <td>Gold eagle over gold fouled anchor with 2 silver stars above</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Ensign</strong></td>
-                                <td>c/ENS</td>
-                                <td>O-1</td>
-                                <td>One gold bar</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Lieutenant Junior Grade</strong></td>
-                                <td>c/LTJG</td>
-                                <td>O-2</td>
-                                <td>Two gold bars</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Lieutenant</strong></td>
-                                <td>c/Lt</td>
-                                <td>O-3</td>
-                                <td>Three gold bars</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Lieutenant Commander</strong></td>
-                                <td>c/LCDR</td>
-                                <td>O-4</td>
-                                <td>Four gold bars</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Commander</strong></td>
-                                <td>c/CMDR</td>
-                                <td>O-5</td>
-                                <td>Five gold bars</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Cadet Captain</strong></td>
-                                <td>c/CPTN</td>
-                                <td>O-6</td>
-                                <td>Six gold bars</td>
-                            </tr>
+                            <tr><td><strong>Cadet Seaman Recruit</strong></td><td>c/SR</td><td>E-1</td><td>No Insignia</td></tr>
+                            <tr><td><strong>Cadet Seaman Apprentice</strong></td><td>c/SA</td><td>E-2</td><td>2 Diagonal Silver Stripes</td></tr>
+                            <tr><td><strong>Cadet Seaman</strong></td><td>c/SN</td><td>E-3</td><td>3 Diagonal Silver Stripes</td></tr>
+                            <tr><td><strong>Cadet Petty Officer Third Class</strong></td><td>c/PO3</td><td>E-4</td><td>Silver eagle perched on 1 silver chevron</td></tr>
+                            <tr><td><strong>Cadet Petty Officer Second Class</strong></td><td>c/PO2</td><td>E-5</td><td>Silver eagle perched on 2 silver chevrons</td></tr>
+                            <tr><td><strong>Cadet Petty Officer First Class</strong></td><td>c/PO1</td><td>E-6</td><td>Silver eagle perched on 3 silver chevrons</td></tr>
+                            <tr><td><strong>Cadet Chief Petty Officer</strong></td><td>c/CPO</td><td>E-7</td><td>Gold eagle over gold fouled anchor</td></tr>
+                            <tr><td><strong>Cadet Senior Chief Petty Officer</strong></td><td>c/SCPO</td><td>E-8</td><td>Gold eagle over gold fouled anchor with 1 silver star above</td></tr>
+                            <tr><td><strong>Cadet Master Chief Petty Officer</strong></td><td>c/MCPO</td><td>E-9</td><td>Gold eagle over gold fouled anchor with 2 silver stars above</td></tr>
+                            <tr><td><strong>Cadet Ensign</strong></td><td>c/ENS</td><td>O-1</td><td>One gold bar</td></tr>
+                            <tr><td><strong>Cadet Lieutenant Junior Grade</strong></td><td>c/LTJG</td><td>O-2</td><td>Two gold bars</td></tr>
+                            <tr><td><strong>Cadet Lieutenant</strong></td><td>c/Lt</td><td>O-3</td><td>Three gold bars</td></tr>
+                            <tr><td><strong>Cadet Lieutenant Commander</strong></td><td>c/LCDR</td><td>O-4</td><td>Four gold bars</td></tr>
+                            <tr><td><strong>Cadet Commander</strong></td><td>c/CMDR</td><td>O-5</td><td>Five gold bars</td></tr>
+                            <tr><td><strong>Cadet Captain</strong></td><td>c/CPTN</td><td>O-6</td><td>Six gold bars</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -2033,27 +2204,27 @@
                 <p style="margin-bottom: 24px; color: var(--text-muted);">Official Department of the Navy enlisted rates, warrant officer ranks, and commissioned officer rank structures for both the United States Navy and United States Marine Corps:</p>
 
                 <!-- U.S. NAVY SECTION -->
-                <h3 style="color: var(--navy-main); font-size: 1.2rem; font-weight: 700; border-bottom: 2px solid var(--navy-light); padding-bottom: 8px; margin-bottom: 18px;">
+                <h3 style="color: var(--navy-main); font-size: 1.25rem; font-weight: 700; text-transform: uppercase; border-bottom: 2px solid var(--navy-light); padding-bottom: 8px; margin-bottom: 18px;">
                     <i class="fa-solid fa-ship" style="color: var(--accent-blue);"></i> United States Navy (USN) Ranks
                 </h3>
 
-                <div style="display: flex; flex-direction: column; gap: 24px; margin-bottom: 36px;">
+                <div style="display: flex; flex-direction: column; gap: 24px; margin-bottom: 32px;">
                     <div style="background: #ffffff; border: 1px solid var(--border-color); padding: 16px;">
-                        <h4 style="color: var(--navy-main); font-weight: 700; margin-bottom: 12px;">U.S. Navy Enlisted Rates (E-1 to E-9)</h4>
+                        <h4 style="color: var(--navy-main); font-weight: 700; text-transform: uppercase; margin-bottom: 12px;">U.S. Navy Enlisted Rates (E-1 to E-9)</h4>
                         <div style="width: 100%; overflow: hidden; border: 1px solid var(--border-color); background: #f8fafc;">
                             <img src="navy_enlisted.png" alt="U.S. Navy Enlisted Rates" style="width: 100%; height: auto; display: block;" onerror="handleImgError(this, 'navy_enlisted.png')">
                         </div>
                     </div>
 
                     <div style="background: #ffffff; border: 1px solid var(--border-color); padding: 16px;">
-                        <h4 style="color: var(--navy-main); font-weight: 700; margin-bottom: 12px;">U.S. Navy Warrant Officer Ranks (W-2 to W-5)</h4>
+                        <h4 style="color: var(--navy-main); font-weight: 700; text-transform: uppercase; margin-bottom: 12px;">U.S. Navy Warrant Officer Ranks (W-2 to W-5)</h4>
                         <div style="width: 100%; overflow: hidden; border: 1px solid var(--border-color); background: #f8fafc;">
                             <img src="navy_warrants.png" alt="U.S. Navy Warrant Officer Ranks" style="width: 100%; height: auto; display: block;" onerror="handleImgError(this, 'navy_warrants.png')">
                         </div>
                     </div>
 
                     <div style="background: #ffffff; border: 1px solid var(--border-color); padding: 16px;">
-                        <h4 style="color: var(--navy-main); font-weight: 700; margin-bottom: 12px;">U.S. Navy Commissioned Officer Ranks (O-1 to O-11)</h4>
+                        <h4 style="color: var(--navy-main); font-weight: 700; text-transform: uppercase; margin-bottom: 12px;">U.S. Navy Commissioned Officer Ranks (O-1 to O-11)</h4>
                         <div style="width: 100%; overflow: hidden; border: 1px solid var(--border-color); background: #f8fafc;">
                             <img src="navy_officers.png" alt="U.S. Navy Officer Ranks" style="width: 100%; height: auto; display: block;" onerror="handleImgError(this, 'navy_officers.png')">
                         </div>
@@ -2061,20 +2232,20 @@
                 </div>
 
                 <!-- U.S. MARINE CORPS SECTION -->
-                <h3 style="color: var(--navy-main); font-size: 1.2rem; font-weight: 700; border-bottom: 2px solid var(--tba-red); padding-bottom: 8px; margin-bottom: 18px;">
+                <h3 style="color: var(--navy-main); font-size: 1.25rem; font-weight: 700; text-transform: uppercase; border-bottom: 2px solid var(--tba-red); padding-bottom: 8px; margin-bottom: 18px;">
                     <i class="fa-solid fa-shield-halved" style="color: var(--tba-red);"></i> United States Marine Corps (USMC) Ranks
                 </h3>
 
                 <div style="display: flex; flex-direction: column; gap: 24px;">
                     <div style="background: #ffffff; border: 1px solid var(--border-color); padding: 16px;">
-                        <h4 style="color: var(--navy-main); font-weight: 700; margin-bottom: 12px;">USMC Enlisted Rank Structure (E-1 to E-9)</h4>
+                        <h4 style="color: var(--navy-main); font-weight: 700; text-transform: uppercase; margin-bottom: 12px;">USMC Enlisted Rank Structure (E-1 to E-9)</h4>
                         <div style="width: 100%; overflow: hidden; border: 1px solid var(--border-color); background: #f8fafc;">
                             <img src="marine_enlisted.jpg" alt="USMC Enlisted Rank Structure" style="width: 100%; height: auto; display: block;" onerror="handleImgError(this, 'marine_enlisted.jpg')">
                         </div>
                     </div>
 
                     <div style="background: #ffffff; border: 1px solid var(--border-color); padding: 16px;">
-                        <h4 style="color: var(--navy-main); font-weight: 700; margin-bottom: 12px;">USMC Warrant &amp; Commissioned Officer Rank Structure (W-1 to O-10)</h4>
+                        <h4 style="color: var(--navy-main); font-weight: 700; text-transform: uppercase; margin-bottom: 12px;">USMC Warrant &amp; Commissioned Officer Rank Structure (W-1 to O-10)</h4>
                         <div style="width: 100%; overflow: hidden; border: 1px solid var(--border-color); background: #f8fafc;">
                             <img src="marine_officers.jpg" alt="USMC Officer Rank Structure" style="width: 100%; height: auto; display: block;" onerror="handleImgError(this, 'marine_officers.jpg')">
                         </div>
@@ -2090,7 +2261,7 @@
                     <h2 style="border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                         <i class="fa-solid fa-images"></i> Dynamic Unit Gallery
                     </h2>
-                    <button onclick="unlockOpsDrop()" style="background-color: var(--navy-main); color: var(--accent-gold); border: 1px solid var(--navy-light); padding: 10px 18px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem;">
+                    <button onclick="unlockOpsDrop()" style="background-color: var(--navy-main); color: var(--accent-gold); border: 1px solid var(--navy-main); padding: 10px 18px; font-weight: 700; text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem;">
                         <i class="fa-solid fa-key"></i> Ops File Drop
                     </button>
                 </div>
@@ -2100,23 +2271,6 @@
 
                 <!-- Dynamic Albums Container -->
                 <div id="galleryAlbumsContainer"></div>
-            </div>
-        </div>
-
-        <!-- ALBUM VIEW MODAL -->
-        <div id="albumViewModal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 10000; padding: 20px; overflow-y: auto;">
-            <div style="max-width: 900px; margin: 30px auto; background: #ffffff; border: 2px solid var(--navy-light); padding: 24px; position: relative;">
-                <button onclick="closeAlbumModal()" style="position: absolute; top: 12px; right: 16px; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted);">&times;</button>
-                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); padding-bottom: 12px; margin-bottom: 20px;">
-                    <h3 style="color: var(--navy-main); font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
-                        <i class="fa-solid fa-folder-open" style="color: var(--accent-gold);"></i> <span id="modalAlbumTitle">Folder</span>
-                        <span id="modalAlbumPhotoCount" style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted);">(0 photos)</span>
-                    </h3>
-                    <button onclick="deleteCurrentOpenAlbum()" style="background: none; border: none; color: var(--tba-red); cursor: pointer; font-size: 0.85rem; font-weight: 600; display: flex; align-items: center; gap: 4px; margin-right: 28px;">
-                        <i class="fa-solid fa-lock"></i> Delete Folder (Ops Only)
-                    </button>
-                </div>
-                <div class="gallery-grid" id="modalAlbumPhotosGrid"></div>
             </div>
         </div>
 
@@ -2130,8 +2284,8 @@
 
                 <div class="grid-2" style="margin-bottom: 28px;">
                     <!-- Instructor Contacts Card -->
-                    <div style="background: #ffffff; padding: 24px; border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 18px;">
-                        <h3 style="color: var(--navy-main); font-size: 1.15rem; font-weight: 700; border-bottom: 2px solid var(--border-color); padding-bottom: 8px;">
+                    <div style="background: #ffffff; padding: 24px; border: 1px solid var(--border-color); border-top: 3px solid var(--navy-main); display: flex; flex-direction: column; gap: 18px;">
+                        <h3 style="color: var(--navy-main); font-size: 1.25rem; font-weight: 700; text-transform: uppercase; border-bottom: 2px solid var(--border-color); padding-bottom: 8px;">
                             <i class="fa-solid fa-address-book" style="color: var(--accent-blue);"></i> Naval Science Instructors
                         </h3>
 
@@ -2153,9 +2307,9 @@
                     </div>
 
                     <!-- School Location & Hours Card -->
-                    <div style="background: #ffffff; padding: 24px; border: 1px solid var(--border-color); display: flex; flex-direction: column; justify-content: space-between; gap: 16px;">
+                    <div style="background: #ffffff; padding: 24px; border: 1px solid var(--border-color); border-top: 3px solid var(--navy-main); display: flex; flex-direction: column; justify-content: space-between; gap: 16px;">
                         <div>
-                            <h3 style="color: var(--navy-main); font-size: 1.15rem; font-weight: 700; border-bottom: 2px solid var(--border-color); padding-bottom: 8px; margin-bottom: 16px;">
+                            <h3 style="color: var(--navy-main); font-size: 1.25rem; font-weight: 700; text-transform: uppercase; border-bottom: 2px solid var(--border-color); padding-bottom: 8px; margin-bottom: 16px;">
                                 <i class="fa-solid fa-building-columns" style="color: var(--accent-blue);"></i> Unit Headquarters
                             </h3>
                             <p style="font-weight: 700; color: var(--navy-main); font-size: 1rem; margin-bottom: 4px;">Mesa Ridge High School — NJROTC</p>
@@ -2165,11 +2319,11 @@
                                 <strong>Classrooms:</strong> Rooms 112 &amp; 114
                             </p>
                             <p style="color: var(--text-muted); font-size: 0.85rem;">
-                                <i class="fa-solid fa-clock" style="color: var(--navy-light);"></i> <strong>School Hours:</strong> Monday – Friday, 0730 – 1530
+                                <i class="fa-solid fa-clock" style="color: var(--navy-light);"></i> <strong>School Hours:</strong> Monday &ndash; Friday, 0730 &ndash; 1530
                             </p>
                         </div>
 
-                        <a href="https://www.google.com/maps/search/?api=1&query=Mesa+Ridge+High+School+6070+Mesa+Ridge+Pkwy+Colorado+Springs+CO+80911" target="_blank" class="add-cal-btn">
+                        <a href="https://www.google.com/maps/search/?api=1&query=Mesa+Ridge+High+School+6070+Mesa+Ridge+Pkwy+Colorado+Springs+CO+80911" target="_blank" rel="noopener noreferrer" class="add-cal-btn">
                             <i class="fa-solid fa-diamond-turn-right"></i> Get Directions on Google Maps
                         </a>
                     </div>
@@ -2177,34 +2331,82 @@
 
                 <!-- Embedded Map Frame -->
                 <div style="width: 100%; height: 340px; border: 1px solid var(--border-color); overflow: hidden; background: #e2e8f0;">
-                    <iframe 
+                    <iframe
                         title="Mesa Ridge High School Location"
-                        src="https://www.google.com/maps?q=6070+Mesa+Ridge+Pkwy,+Colorado+Springs,+CO+80911&output=embed" 
-                        width="100%" 
-                        height="100%" 
-                        style="border:0;" 
-                        allowfullscreen="" 
+                        src="https://www.google.com/maps?q=6070+Mesa+Ridge+Pkwy,+Colorado+Springs,+CO+80911&output=embed"
+                        width="100%"
+                        height="100%"
+                        style="border:0;"
+                        allowfullscreen=""
                         loading="lazy">
                     </iframe>
                 </div>
             </div>
         </div>
 
+        <!-- ALBUM VIEW MODAL -->
+        <div id="albumViewModal" class="modal-backdrop">
+            <div class="modal-panel">
+                <button class="modal-close" onclick="closeAlbumModal()" aria-label="Close Album Modal">&times;</button>
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 2px solid var(--border-color); padding-bottom: 12px; margin-bottom: 20px;">
+                    <h3 style="color: var(--navy-main); font-size: 1.35rem; font-weight: 700; text-transform: uppercase; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-folder-open" style="color: var(--accent-gold);"></i> <span id="modalAlbumTitle">Folder</span>
+                        <span id="modalAlbumPhotoCount" style="font-size: 0.9rem; font-weight: 600; color: var(--text-muted);">(0 photos)</span>
+                    </h3>
+                    <button onclick="deleteCurrentOpenAlbum()" style="background: none; border: 1px solid var(--tba-red); color: var(--tba-red); padding: 6px 12px; cursor: pointer; font-size: 0.82rem; font-weight: 700; text-transform: uppercase; display: inline-flex; align-items: center; gap: 6px; margin-right: 28px;">
+                        <i class="fa-solid fa-lock"></i> Delete Folder (Ops Only)
+                    </button>
+                </div>
+                <div class="gallery-grid" id="modalAlbumPhotosGrid"></div>
+            </div>
+        </div>
+
+        <!-- OPS KEYCODE MODAL (Replaces native prompt()) -->
+        <div id="opsKeycodeModal" class="modal-backdrop">
+            <div class="modal-panel narrow">
+                <button class="modal-close" onclick="closeKeycodeModal()" aria-label="Close Keycode Modal">&times;</button>
+                <h3 id="opsKeycodeTitle" style="color: var(--navy-main); font-size: 1.35rem; font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">
+                    Operations Department Authorization
+                </h3>
+                <p id="opsKeycodeDesc" style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 16px;">
+                    Enter the Operations Key Code to unlock the media folder upload dropzone.
+                </p>
+                <form onsubmit="submitKeycodeModal(event)" style="display: flex; flex-direction: column; gap: 12px;">
+                    <input
+                        id="opsKeycodeInput"
+                        type="password"
+                        autocomplete="off"
+                        placeholder="Enter Key Code"
+                        style="width: 100%; padding: 12px 14px; border: 2px solid var(--navy-main); font-size: 0.95rem; color: var(--navy-main); background: #ffffff;"
+                    >
+                    <div id="opsKeycodeError" style="display: none; color: var(--tba-red); font-size: 0.84rem; font-weight: 700;"></div>
+                    <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px;">
+                        <button type="button" onclick="closeKeycodeModal()" style="padding: 10px 16px; border: 1px solid var(--border-color); background: #f1f5f9; color: var(--navy-main); font-weight: 700; text-transform: uppercase; cursor: pointer;">
+                            Cancel
+                        </button>
+                        <button type="submit" style="padding: 10px 20px; border: 1px solid var(--navy-main); background: var(--navy-main); color: var(--accent-gold); font-weight: 700; text-transform: uppercase; cursor: pointer;">
+                            Authorize
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <!-- OPS FILE DROP MODAL -->
-        <div id="opsDropModal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 10000; padding: 20px; overflow-y: auto;">
-            <div style="max-width: 550px; margin: 60px auto; background: #ffffff; border: 2px solid var(--navy-light); padding: 28px; position: relative;">
-                <button onclick="closeOpsModal()" style="position: absolute; top: 12px; right: 16px; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted);">&times;</button>
-                <h3 style="color: var(--navy-main); font-size: 1.25rem; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 8px;">
+        <div id="opsDropModal" class="modal-backdrop">
+            <div class="modal-panel narrow">
+                <button class="modal-close" onclick="closeOpsModal()" aria-label="Close Ops File Drop Modal">&times;</button>
+                <h3 style="color: var(--navy-main); font-size: 1.35rem; font-weight: 700; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 8px;">
                     <i class="fa-solid fa-cloud-arrow-up" style="color: var(--accent-blue);"></i> Operations Media Folder Drop
                 </h3>
-                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 20px;">
+                <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 20px;">
                     Select a folder of photos from your computer to publish an album across all devices.
                 </p>
 
-                <label for="folderInput" style="display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px dashed var(--accent-blue); background: var(--light-blue-hover); padding: 36px 20px; text-align: center; cursor: pointer;">
+                <label for="folderInput" style="display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px dashed var(--navy-main); background: var(--light-blue-hover); padding: 36px 20px; text-align: center; cursor: pointer;">
                     <i class="fa-solid fa-folder-plus" style="font-size: 2.5rem; color: var(--navy-main); margin-bottom: 12px;"></i>
                     <span style="font-weight: 700; color: var(--navy-main); font-size: 1rem;">Click to Select a Photo Folder</span>
-                    <span style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Automatically names the album after your folder</span>
+                    <span style="font-size: 0.82rem; color: var(--text-muted); margin-top: 4px;">Automatically names the album after your folder</span>
                     <input type="file" id="folderInput" webkitdirectory directory multiple accept="image/*" style="display: none;" onchange="handleFolderUpload(this.files)">
                 </label>
             </div>
@@ -2234,9 +2436,9 @@
 
     <!-- FOOTER -->
     <footer>
-        <p style="color: #ffffff; font-weight: 700; margin-bottom: 6px;">Mesa Ridge High School NJROTC — Grizzly Company</p>
+        <p style="color: #ffffff; font-weight: 700; margin-bottom: 6px;">Mesa Ridge High School NJROTC &mdash; Grizzly Company</p>
         <p style="margin-bottom: 12px;">6070 Mesa Ridge Pkwy, Colorado Springs, CO 80911 &bull; Rooms 112 &amp; 114</p>
-        <button onclick="unlockOpsDrop()" style="background: none; border: 1px solid var(--navy-light); color: var(--accent-gold); padding: 6px 14px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
+        <button onclick="unlockOpsDrop()" style="background: none; border: 1px solid var(--accent-gold); color: var(--accent-gold); padding: 7px 15px; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; cursor: pointer;">
             <i class="fa-solid fa-key"></i> Ops File Drop
         </button>
     </footer>

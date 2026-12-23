@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadet Rank Chart | Grizzly Company NJROTC</title>
+    <link rel="icon" href="../Untitled design (18).png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/styles.css">
+    <script src="../assets/js/site.js" defer></script>
+</head>
+<body>
+    <div class="mobile-top-bar">
+        <div class="mobile-brand"><img src="../bear (1).png" alt="Mesa Ridge Grizzly Logo" onerror="handleImgError(this, 'bear (1).png')"><img src="../Untitled design (18).png" alt="Navy JROTC Emblem" onerror="handleImgError(this, 'Untitled design (18).png')"><div class="mobile-brand-text"><h1>GRIZZLY COMPANY</h1><p>Mesa Ridge NJROTC</p></div></div>
+        <button class="drawer-close-btn" onclick="openDrawer()" aria-label="Open Navigation Menu" style="color:#ffffff;font-size:1.25rem;"><i class="fa-solid fa-bars"></i></button>
+    </div>
+    <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+    <div class="mobile-drawer" id="mobileDrawer">
+        <div class="drawer-header"><h3>UNIT NAVIGATION</h3><button class="drawer-close-btn" onclick="closeDrawer()" aria-label="Close Navigation Menu">&times;</button></div>
+        <div class="drawer-menu">
+            <a class="drawer-item" href="../home/"><i class="fa-solid fa-house"></i> Overview</a>
+            <a class="drawer-item" href="../events/"><i class="fa-solid fa-calendar-days"></i> Upcoming Events</a>
+            <a class="drawer-item" href="../donations/"><i class="fa-solid fa-hand-holding-dollar"></i> Donations &amp; Payments</a>
+            <a class="drawer-item" href="../academics/"><i class="fa-solid fa-book"></i> Academics &amp; Curriculum</a>
+            <a class="drawer-item" href="../coc/"><i class="fa-solid fa-sitemap"></i> Chain of Command</a>
+            <a class="drawer-item" href="../lowerstaff/"><i class="fa-solid fa-users-gear"></i> Lower Staff</a>
+            <a class="drawer-item" href="../teams/"><i class="fa-solid fa-users"></i> Teams</a>
+            <a class="drawer-item" href="../uniforms/"><i class="fa-solid fa-shirt"></i> Uniforms &amp; Guides</a>
+            <a class="drawer-item" href="../njrotc-rates-ranks/"><i class="fa-solid fa-award"></i> NJROTC Rates / Ranks</a>
+            <a class="drawer-item" href="../knowledge/"><i class="fa-solid fa-list-check"></i> Knowledge (General Orders)</a>
+            <a class="drawer-item active" href="../cadet-ranks/"><i class="fa-solid fa-medal"></i> Cadet Rank Chart</a>
+            <a class="drawer-item" href="../usn-usmc-ranks/"><i class="fa-solid fa-anchor"></i> Navy &amp; Marines Ranks</a>
+            <a class="drawer-item" href="../gallery/"><i class="fa-solid fa-images"></i> Gallery</a>
+            <a class="drawer-item" href="../contact/"><i class="fa-solid fa-location-dot"></i> Contact &amp; Location</a>
+        </div>
+    </div>
+    <header class="split-header">
+        <div class="nav-group">
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../home/">ABOUT <span class="plus-sign">+</span></a><div class="split-dropdown"><a href="../home/"><i class="fa-solid fa-house"></i> Overview &amp; POW</a><div class="split-sub-item"><a href="../coc/"><span><i class="fa-solid fa-sitemap"></i> Chain of Command</span><i class="fa-solid fa-chevron-right" style="color:var(--accent-gold);font-size:0.75rem;"></i></a><div class="split-sub-dropdown"><a href="../lowerstaff/"><i class="fa-solid fa-users-gear"></i> Lower Staff</a></div></div></div></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../events/">EVENTS</a></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../gallery/">GALLERY</a></div>
+        </div>
+        <a class="header-center-logos" href="../home/" title="Grizzly Company Home"><img src="../bear (1).png" alt="Mesa Ridge Grizzly Logo" onerror="handleImgError(this, 'bear (1).png')"><img src="../Untitled design (18).png" alt="Navy JROTC Emblem" onerror="handleImgError(this, 'Untitled design (18).png')"></a>
+        <div class="nav-group">
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab active" href="../academics/">CADET INFO <span class="plus-sign">+</span></a><div class="split-dropdown"><a href="../academics/"><i class="fa-solid fa-book"></i> Academics &amp; Curriculum</a><a href="../teams/"><i class="fa-solid fa-users"></i> Teams</a><div class="split-sub-item"><a href="../uniforms/"><span><i class="fa-solid fa-shirt"></i> Uniforms</span><i class="fa-solid fa-chevron-right" style="color:var(--accent-gold);font-size:0.75rem;"></i></a><div class="split-sub-dropdown"><a href="../uniforms/"><i class="fa-solid fa-shirt"></i> Uniform Regs &amp; Guides</a><a href="../njrotc-rates-ranks/"><i class="fa-solid fa-medal"></i> NJROTC Rates / Ranks</a></div></div><div class="split-sub-item"><a href="../knowledge/"><span><i class="fa-solid fa-list-check"></i> Knowledge</span><i class="fa-solid fa-chevron-right" style="color:var(--accent-gold);font-size:0.75rem;"></i></a><div class="split-sub-dropdown"><a href="../knowledge/"><i class="fa-solid fa-list-check"></i> 11 General Orders</a><a href="../cadet-ranks/"><i class="fa-solid fa-medal"></i> Cadet Rank Chart</a><a href="../usn-usmc-ranks/"><i class="fa-solid fa-anchor"></i> USN &amp; USMC Ranks</a></div></div></div></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../donations/">DONATIONS &amp; STORE</a></div>
+            <div class="split-nav-item"><a class="split-nav-btn nav-tab" href="../contact/">CONTACT</a></div>
+        </div>
+    </header>
+    <main>
+        <div id="cadet-ranks" class="tab-content active">
+            <div class="card">
+                <h2><i class="fa-solid fa-medal"></i> NJROTC Cadet Rank Chart &amp; Pay Grades</h2>
+                <p style="margin-bottom:16px;color:var(--text-muted);">Complete listing of NJROTC cadet officer and enlisted ranks, abbreviations, pay grades (E-1 through E-9 and O-1 through O-6), and collar insignia descriptions:</p>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>Rank Name</th><th>Abbreviation</th><th>Pay Grade</th><th>Insignia Description</th></tr></thead>
+                        <tbody>
+                            <tr><td><strong>Cadet Seaman Recruit</strong></td><td>c/SR</td><td>E-1</td><td>No Insignia</td></tr>
+                            <tr><td><strong>Cadet Seaman Apprentice</strong></td><td>c/SA</td><td>E-2</td><td>2 Diagonal Silver Stripes</td></tr>
+                            <tr><td><strong>Cadet Seaman</strong></td><td>c/SN</td><td>E-3</td><td>3 Diagonal Silver Stripes</td></tr>
+                            <tr><td><strong>Cadet Petty Officer Third Class</strong></td><td>c/PO3</td><td>E-4</td><td>Silver eagle perched on 1 silver chevron</td></tr>
+                            <tr><td><strong>Cadet Petty Officer Second Class</strong></td><td>c/PO2</td><td>E-5</td><td>Silver eagle perched on 2 silver chevrons</td></tr>
+                            <tr><td><strong>Cadet Petty Officer First Class</strong></td><td>c/PO1</td><td>E-6</td><td>Silver eagle perched on 3 silver chevrons</td></tr>
+                            <tr><td><strong>Cadet Chief Petty Officer</strong></td><td>c/CPO</td><td>E-7</td><td>Gold eagle over gold fouled anchor</td></tr>
+                            <tr><td><strong>Cadet Senior Chief Petty Officer</strong></td><td>c/SCPO</td><td>E-8</td><td>Gold eagle over gold fouled anchor with 1 silver star above</td></tr>
+                            <tr><td><strong>Cadet Master Chief Petty Officer</strong></td><td>c/MCPO</td><td>E-9</td><td>Gold eagle over gold fouled anchor with 2 silver stars above</td></tr>
+                            <tr><td><strong>Cadet Ensign</strong></td><td>c/ENS</td><td>O-1</td><td>One gold bar</td></tr>
+                            <tr><td><strong>Cadet Lieutenant Junior Grade</strong></td><td>c/LTJG</td><td>O-2</td><td>Two gold bars</td></tr>
+                            <tr><td><strong>Cadet Lieutenant</strong></td><td>c/Lt</td><td>O-3</td><td>Three gold bars</td></tr>
+                            <tr><td><strong>Cadet Lieutenant Commander</strong></td><td>c/LCDR</td><td>O-4</td><td>Four gold bars</td></tr>
+                            <tr><td><strong>Cadet Commander</strong></td><td>c/CMDR</td><td>O-5</td><td>Five gold bars</td></tr>
+                            <tr><td><strong>Cadet Captain</strong></td><td>c/CPTN</td><td>O-6</td><td>Six gold bars</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+    <div class="mobile-bottom-bar">
+        <a class="bottom-action-item" href="../home/"><i class="fa-solid fa-house"></i><span>Home</span></a>
+        <a class="bottom-action-item" href="../events/"><i class="fa-solid fa-calendar-days"></i><span>Events</span></a>
+        <a class="bottom-action-item" href="../gallery/"><i class="fa-solid fa-images"></i><span>Gallery</span></a>
+        <a class="bottom-action-item" href="../contact/"><i class="fa-solid fa-location-dot"></i><span>Contact</span></a>
+    </div>
+    <footer>
+        <p style="color:#ffffff;font-weight:700;margin-bottom:6px;">Mesa Ridge High School NJROTC &mdash; Grizzly Company</p>
+        <p style="margin-bottom:12px;">6070 Mesa Ridge Pkwy, Colorado Springs, CO 80911 &bull; Rooms 112 &amp; 114</p>
+        <button onclick="unlockOpsDrop()" style="background:none;border:1px solid var(--accent-gold);color:var(--accent-gold);padding:7px 15px;font-size:0.8rem;font-weight:700;text-transform:uppercase;cursor:pointer;"><i class="fa-solid fa-key"></i> Ops File Drop</button>
+    </footer>
+</body>
+</html>
